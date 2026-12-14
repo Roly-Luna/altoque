@@ -1,0 +1,22 @@
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Dependencias (se instalan en la raíz)
+node_modules/
+
+# Entorno y secretos
+.env
+.env.*
+
+# Pruebas, logs y temporales
+coverage/
+*.log
+tmp/
+.DS_Store
+
+# Archivos subidos en desarrollo
+uploads/

@@ -1,0 +1,49 @@
+# Dependencias
+node_modules/
+.pnp
+.pnp.*
+
+# Builds
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Pruebas
+coverage/
+test-results/
+playwright-report/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Uploads locales y comprobantes (nunca versionar)
+uploads/
+backend/uploads/
+frontend/uploads/
+*.receipt
+
+# Prisma (cliente generado; las migraciones SÍ se versionan)
+backend/src/generated/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Temporales y sistema
+tmp/
+.tmp/
+*.swp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
