@@ -1,20 +1,15 @@
 # Dependencias
 node_modules/
-.pnp
-.pnp.*
 
-# Builds
+# Builds (Next.js y salida del adaptador de Amplify)
 .next/
+.amplify/
 out/
-dist/
-build/
 *.tsbuildinfo
 next-env.d.ts
 
 # Pruebas
 coverage/
-test-results/
-playwright-report/
 
 # Entorno y secretos
 .env
@@ -22,28 +17,24 @@ playwright-report/
 !.env.example
 *.pem
 *.key
-secrets/
 
-# Uploads locales y comprobantes (nunca versionar)
-uploads/
-backend/uploads/
-frontend/uploads/
-*.receipt
+# Docker: SOLO para desarrollo local, nunca se sube (Amplify no usa Docker)
+docker/
+Dockerfile*
+docker-compose*.yml
+docker-compose*.yaml
+compose*.yml
+compose*.yaml
+.dockerignore
+start.sh
+stop.sh
 
-# Prisma (cliente generado; las migraciones SÍ se versionan)
-backend/src/generated/
-
-# Logs
-logs/
+# Logs, temporales y sistema
 *.log
 npm-debug.log*
-
-# Temporales y sistema
 tmp/
-.tmp/
-*.swp
+uploads/
 .DS_Store
-Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
