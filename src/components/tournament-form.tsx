@@ -1,0 +1,183 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Plus, X } from "lucide-react";
+import { api, ApiError, issuesToFields } from "@/lib/api";
+import { minutesBetween, toTimes } from "@/lib/format";
+import { MAX_TEAMS, planProblem, planTournament } from "@/lib/tournament";
+import { tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
+import { PlaceFields, type PlaceValues } from "./place-fields";
+import { Alert, Button, Field, Input, cn } from "./ui";
+
+export interface TournamentFormValues extends PlaceValues {
+  name: string;
+  legs: 1 | 2;
+  /** "" = automático */
+  matchMinutes: string;
+  breakMinutes: string;
+  teams: string[];
+}
+
+/** Al crear se escriben los equipos; al editar (tournamentId) se gestionan en la página del torneo. */
+export function TournamentForm({ initial, tournamentId, teamCount }: { initial: TournamentFormValues; tournamentId?: string; teamCount?: number }) {
+  const router = useRouter();
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const patch = (change: Partial<TournamentFormValues>) => setValues((v) => ({ ...v, ...change }));
+  const set = (key: "name" | "matchMinutes" | "breakMinutes" | keyof PlaceValues) => (e: React.ChangeEvent<HTMLInputElement>) => patch({ [key]: e.target.value });
+
+  const teams = values.teams.map((t) => t.trim()).filter(Boolean);
+  const custom = values.matchMinutes !== "";
+  let plan = null;
+  if (values.startTime && values.endTime && values.startTime !== values.endTime) {
+    const { startsAt, endsAt } = toTimes("2026-01-01", values.startTime, values.endTime);
+    plan = planTournament({
+      teams: teamCount ?? teams.length,
+      legs: values.legs,
+      totalMinutes: minutesBetween(startsAt, endsAt),
+      breakMinutes: Number(values.breakMinutes) || 0,
+      matchMinutes: custom ? Number(values.matchMinutes) : null,
+    });
+  }
+  const problem = plan && plan.matches > 0 ? planProblem(plan) : null;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    const body = {
+      ...values,
+      teams,
+      matchMinutes: custom ? Number(values.matchMinutes) : null,
+      breakMinutes: values.breakMinutes === "" ? undefined : Number(values.breakMinutes),
+    };
+    const parsed = (tournamentId ? tournamentUpdateSchema : tournamentSchema).safeParse(body);
+    if (!parsed.success) {
+      setErrors(issuesToFields(parsed.error.issues));
+      setFormError("Revisa los campos marcados.");
+      return;
+    }
+    setErrors({});
+    setSaving(true);
+    try {
+      const saved = tournamentId
+        ? await api<{ id: string }>(`/api/panel/tournaments/${tournamentId}`, { method: "PATCH", json: body })
+        : await api<{ id: string }>("/api/panel/tournaments", { json: body });
+      router.push(`/panel/torneos/${saved.id}`);
+      router.refresh();
+    } catch (error) {
+      setSaving(false);
+      if (error instanceof ApiError) setErrors(error.fields);
+      setFormError(error instanceof Error ? error.message : "No se pudo guardar.");
+    }
+  }
+
+  const teamError = errors.teams ?? Object.entries(errors).find(([k]) => k.startsWith("teams."))?.[1];
+
+  return (
+    <form onSubmit={submit} noValidate className="space-y-8">
+      {!tournamentId && (
+        <fieldset className="space-y-3">
+          <legend className="text-base font-semibold">1. Equipos</legend>
+          <ul className="space-y-2">
+            {values.teams.map((team, i) => (
+              <li key={i} className="flex gap-2">
+                <Input
+                  aria-label={`Equipo ${i + 1}`}
+                  placeholder={`Equipo ${i + 1}`}
+                  maxLength={40}
+                  value={team}
+                  onChange={(e) => patch({ teams: values.teams.map((t, j) => (j === i ? e.target.value : t)) })}
+                />
+                {values.teams.length > 2 && (
+                  <Button variant="ghost" className="px-3" aria-label={`Quitar equipo ${i + 1}`} onClick={() => patch({ teams: values.teams.filter((_, j) => j !== i) })}>
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {teamError && <p className="text-sm text-bad">{teamError}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <Button variant="outline" size="sm" disabled={values.teams.length >= MAX_TEAMS} onClick={() => patch({ teams: [...values.teams, ""] })}>
+              <Plus className="size-4" aria-hidden /> Agregar equipo
+            </Button>
+            <span className="text-sm text-muted-fg">Los logos se agregan después.</span>
+          </div>
+        </fieldset>
+      )}
+
+      <fieldset className="space-y-4">
+        <legend className="text-base font-semibold">{tournamentId ? "Lugar y horario" : "2. Lugar y reserva"}</legend>
+        <Field label="Nombre del torneo" htmlFor="name" error={errors.name}>
+          <Input id="name" placeholder="Copa de verano" value={values.name} onChange={set("name")} />
+        </Field>
+        <PlaceFields values={values} errors={errors} set={set} />
+        <p className="text-sm text-muted-fg">Inicio y fin son los de tu reserva de cancha: los partidos se reparten dentro de ese tiempo.</p>
+      </fieldset>
+
+      <fieldset className="space-y-4">
+        <legend className="text-base font-semibold">{tournamentId ? "Formato" : "3. Formato"}</legend>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Formato: todos contra todos">
+          {([1, 2] as const).map((legs) => (
+            <button
+              key={legs}
+              type="button"
+              role="radio"
+              aria-checked={values.legs === legs}
+              onClick={() => patch({ legs })}
+              className={cn("rounded-xl border-2 p-3 text-left", values.legs === legs ? "border-primary bg-muted" : "border-border")}
+            >
+              <span className="block font-semibold">{legs === 1 ? "Solo ida" : "Ida y vuelta"}</span>
+              <span className="text-sm text-muted-fg">{legs === 1 ? "Cada cruce se juega una vez" : "Cada cruce se juega dos veces"}</span>
+            </button>
+          ))}
+        </div>
+        {errors.legs && <p className="text-sm text-bad">{errors.legs}</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <Field
+            label="Minutos por partido"
+            htmlFor="matchMinutes"
+            error={errors.matchMinutes}
+            hint={custom ? "Bórralo para volver a automático." : "Vacío = automático."}
+          >
+            <Input
+              id="matchMinutes"
+              type="number"
+              inputMode="numeric"
+              min={3}
+              max={120}
+              placeholder={plan?.matches ? `${plan.minutes} (automático)` : "Automático"}
+              value={values.matchMinutes}
+              onChange={set("matchMinutes")}
+            />
+          </Field>
+          <Field label="Descanso (min)" htmlFor="breakMinutes" error={errors.breakMinutes} hint="Entre partidos.">
+            <Input id="breakMinutes" type="number" inputMode="numeric" min={0} max={30} value={values.breakMinutes} onChange={set("breakMinutes")} />
+          </Field>
+        </div>
+        {plan &&
+          (plan.matches === 0 ? (
+            <Alert>Escribe al menos 2 equipos para calcular los partidos.</Alert>
+          ) : problem ? (
+            <Alert tone="bad">{problem}</Alert>
+          ) : (
+            <Alert tone="ok">
+              <strong>
+                {plan.matches} {plan.matches === 1 ? "partido" : "partidos"} de {plan.minutes} min
+              </strong>{" "}
+              con {Number(values.breakMinutes) || 0} min de descanso. Cada equipo juega {plan.matchesPerTeam}. Usas {plan.neededMinutes} de tus {plan.totalMinutes} min de
+              reserva.
+            </Alert>
+          ))}
+      </fieldset>
+
+      {formError && <Alert tone="bad">{formError}</Alert>}
+      <Button type="submit" size="lg" className="w-full" loading={saving} disabled={!!problem}>
+        {tournamentId ? "Guardar cambios" : "Crear torneo"}
+      </Button>
+    </form>
+  );
+}

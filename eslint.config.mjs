@@ -6,27 +6,29 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    settings: { next: { rootDir: "frontend/" } },
     rules: {
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
   {
-    // El backend nunca debe importarse desde componentes de cliente.
-    files: ["frontend/components/**/*.tsx", "frontend/hooks/**/*.ts"],
-    ignores: ["frontend/components/layout/site-header.tsx", "frontend/components/events/event-row.tsx", "frontend/components/dashboard/payments-section.tsx"],
+    // El código de servidor (BD, sesión, secretos) nunca se importa en componentes del navegador.
+    files: ["src/components/**/*.tsx", "src/lib/**/*.ts"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [{ group: ["@backend/*", "!@backend/modules/*/*.service"], message: "Los componentes de cliente no pueden importar el backend." }] }],
+      "@typescript-eslint/no-restricted-imports": ["error", { patterns: [{ group: ["@/server/*"], allowTypeImports: true, message: "Los componentes de cliente no pueden importar src/server." }] }],
     },
   },
   globalIgnores([
     "node_modules/**",
-    "frontend/.next/**",
-    "frontend/next-env.d.ts",
-    "backend/src/generated/**",
-    "backend/dist/**",
+    ".next/**",
+    ".amplify/**",
+    "next-env.d.ts",
     "coverage/**",
-    "uploads/**",
     "tmp/**",
+    // Código anterior (se elimina en esta rama).
+    "frontend/**",
+    "backend/**",
+    "shared/**",
+    "scripts/build-scripts.mjs",
+    "scripts/with-host-env.mjs",
   ]),
 ]);
