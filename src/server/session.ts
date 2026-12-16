@@ -4,6 +4,11 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from "./env";
 import { queryOne } from "./db";
+import { cache } from "react";
+
+export function returnPath(path?: string) {
+  return typeof path === "string" && /^\/(?:e\/[a-z0-9-]{1,90}|p\/[2-9A-HJKMNP-Z]{10}|panel(?:\/(?:eventos|torneos)\/nuevo)?)$/.test(path) ? path : "/panel";
+}
 
 // Sesión sin tabla: cookie HttpOnly firmada con HMAC (AUTH_SECRET). Ahorra escrituras en la BD.
 // Para cerrar todas las sesiones de una organizadora se incrementa organizers.session_version.
@@ -77,10 +82,10 @@ export async function readSession(token: string | undefined): Promise<Organizer 
   );
 }
 
-export async function currentOrganizer(): Promise<Organizer | null> {
+export const currentOrganizer = cache(async (): Promise<Organizer | null> => {
   const store = await cookies();
   return readSession(store.get(SESSION_COOKIE)?.value);
-}
+});
 
 /** Para páginas del panel: si no hay sesión, envía a /ingresar. */
 export async function requireOrganizer(): Promise<Organizer> {

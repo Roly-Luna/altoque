@@ -5,7 +5,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: { default: "Al Toque — pichangas con pago por Yape o Plin", template: "%s · Al Toque" },
-  description: "Organiza tu pichanga, comparte el link y recibe los pagos por Yape o Plin. Sin que tus jugadores creen cuenta.",
+  description: "Encuentra partidos y torneos. Organiza tu pichanga, comparte por WhatsApp y confirma pagos por Yape o Plin.",
   icons: { icon: "/icon.svg" },
 };
 

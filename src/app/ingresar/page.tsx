@@ -5,49 +5,61 @@ import { Alert, ButtonLink } from "@/components/ui";
 import { SiteHeader } from "@/components/site-shell";
 import { DevLoginButton } from "@/components/dev-login-button";
 import { devLoginEnabled, env, googleConfigured } from "@/server/env";
-import { currentOrganizer } from "@/server/session";
+import { currentOrganizer, returnPath } from "@/server/session";
+import { EmailForm } from "@/components/email-form";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
 const ERRORS: Record<string, string> = {
   cancelado: "Cancelaste el inicio de sesión con Google.",
   sesion_expirada: "La sesión de Google expiró. Inténtalo de nuevo.",
-  cuenta_existente: "Ya existe una cuenta con ese correo. Entra con la misma cuenta de Google con la que te registraste.",
+  cuenta_existente: "Ya existe una cuenta con ese correo. Usa el método con el que te registraste.",
   correo_no_verificado: "Tu correo de Google no está verificado. Verifícalo en Google e inténtalo de nuevo.",
   google: "No pudimos completar el inicio de sesión con Google. Inténtalo de nuevo.",
   google_no_configurado: "El inicio de sesión con Google aún no está configurado (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET).",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  if (await currentOrganizer()) redirect("/panel");
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+  const params = await searchParams;
+  const next = returnPath(params.next);
+  const { error } = params;
   const h = await headers();
-  const origin = env().APP_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const showDev = devLoginEnabled(origin);
+  let signedIn = false;
+  let showDev = false;
+  try {
+    const origin = env().APP_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+    showDev = devLoginEnabled(origin);
+    signedIn = !!(await currentOrganizer());
+  } catch (cause) {
+    console.error("login.unavailable", cause instanceof Error && cause.message);
+    return <><SiteHeader /><main className="mx-auto max-w-sm space-y-5 px-4 py-14">
+      <Alert tone="warn">El acceso no está disponible por ahora. Puedes seguir viendo partidos sin iniciar sesión.</Alert>
+      <ButtonLink href="/eventos">Ver partidos</ButtonLink>
+    </main></>;
+  }
+  if (signedIn) redirect(next);
 
   return (
     <>
       <SiteHeader />
       <main className="mx-auto max-w-sm px-4 py-14">
-        <h1 className="text-2xl font-bold tracking-tight">Ingresa a tu panel</h1>
-        <p className="mt-2 text-muted-fg">
-          Solo para organizadores. Tus jugadores pagan desde el link del evento, sin cuenta.
-        </p>
-        {error && ERRORS[error] && (
+        <h1 className="text-3xl font-bold tracking-tight">{next.startsWith("/e/") ? "Únete al partido" : "Tu cuenta de Al Toque"}</h1>
+        {next.startsWith("/e/") && <p className="mt-2 text-muted-fg">Al ingresar volverás al partido para pagar tu cupo.</p>}
+        {error && Object.hasOwn(ERRORS, error) && (
           <Alert tone="bad" className="mt-6">
             {ERRORS[error]}
           </Alert>
         )}
         <div className="mt-8 space-y-3">
-          <ButtonLink href="/api/auth/google" prefetch={false} variant="outline" size="lg" className="w-full" aria-disabled={!googleConfigured()}>
+          <EmailForm next={next} />
+          {googleConfigured() && <ButtonLink href={`/api/auth/google?next=${encodeURIComponent(next)}`} prefetch={false} variant="outline" size="lg" className="w-full">
             <GoogleIcon />
             Continuar con Google
-          </ButtonLink>
-          {showDev && <DevLoginButton />}
+          </ButtonLink>}
+          {showDev && <DevLoginButton next={next} />}
         </div>
         <p className="mt-6 text-xs text-muted-fg">
-          Al continuar aceptas los <a href="/terminos" className="underline">términos y la política de privacidad</a>. Si es tu
-          primera vez, se crea tu cuenta con 1 mes de prueba gratis.
+          Al continuar aceptas los <a href="/terminos" className="underline">términos y la política de privacidad</a>.
         </p>
       </main>
     </>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { currentOrganizer } from "@/server/session";
 import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { getPaymentByCode } from "@/server/registrations";
 import { SiteHeader } from "@/components/site-shell";
@@ -10,9 +11,11 @@ import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/form
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estado de tu pago", robots: { index: false } };
 
-// Estado del pago para el participante (sin cuenta): se accede con el código único del link.
 export default async function PaymentStatusPage({ params }: { params: Promise<{ code: string }> }) {
-  const payment = await getPaymentByCode((await params).code);
+  const { code } = await params;
+  const player = await currentOrganizer();
+  const payment = await getPaymentByCode(code, player?.id);
+  if (!payment && !player) redirect(`/ingresar?next=/p/${encodeURIComponent(code)}`);
   if (!payment) notFound();
 
   const view = {
@@ -79,8 +82,9 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
           </div>
         </dl>
 
-        <div className="mt-6 flex justify-center">
-          <CopyLinkButton label="Copiar link de este pago" />
+        <div className="mt-6 flex flex-wrap justify-center gap-4">
+          {payment.status === "PENDING" && <a href={`/p/${payment.code}`} className="font-semibold underline">Actualizar estado</a>}
+          <CopyLinkButton label="Copiar enlace" />
         </div>
       </main>
     </>

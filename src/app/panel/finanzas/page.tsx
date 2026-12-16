@@ -70,19 +70,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <section aria-label="Totales" className="space-y-2">
         <Card>
           <p className="text-sm text-muted-fg">Cobrado</p>
-          <p className="text-3xl font-bold">{formatMoney(totals.collected)}</p>
+          <p className="text-3xl font-bold wrap-anywhere">{formatMoney(totals.collected)}</p>
           <p className="mt-1 text-sm text-muted-fg">
             Yape {formatMoney(totals.yape)} · Plin {formatMoney(totals.plin)}
           </p>
         </Card>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {[
             ["Por validar", formatMoney(totals.pending)],
             ["Jugadores", totals.players],
             ["Eventos", events.length],
           ].map(([label, value]) => (
-            <Card key={label} className="p-3">
-              <p className="text-lg font-bold">{value}</p>
+            <Card key={label} className="p-3 max-sm:first:col-span-2">
+              <p className="text-lg font-bold wrap-anywhere">{value}</p>
               <p className="text-xs text-muted-fg">{label}</p>
             </Card>
           ))}
@@ -98,24 +98,27 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="divide-y rounded-xl border">
             {events.map((e) => (
-              <li key={e.id}>
-                <Link href={`/panel/eventos/${e.id}`} className="flex items-center gap-3 p-3 hover:bg-muted">
+              <li key={e.id} className={cn("relative flex flex-col gap-2 p-3 sm:flex-row sm:items-center", !e.archived && "hover:bg-muted")}>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold tabular">
                       {period !== "dia" && `${formatShortDay(e.starts_at)} · `}
                       {formatTimeRange(e.starts_at, e.ends_at)}
                     </p>
-                    <p className="truncate text-sm">{e.name}</p>
+                    <p className="truncate text-sm">
+                      {e.archived ? e.name : (
+                        <Link href={`/panel/eventos/${e.id}`} className="after:absolute after:inset-0">{e.name}</Link>
+                      )}
+                    </p>
                     <p className="truncate text-xs text-muted-fg">
                       {[e.venue, formatCourt(e.field_label, e.court_label), `${e.players}/${e.capacity} jugadores pagados`].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="shrink-0 sm:text-right">
                     <p className="font-semibold tabular">{formatMoney(e.yape_cents + e.plin_cents)}</p>
+                    {e.archived && <p className="text-xs text-muted-fg">Yape {formatMoney(e.yape_cents)} · Plin {formatMoney(e.plin_cents)}</p>}
                     {e.pending_cents > 0 && <p className="text-xs text-warn">+{formatMoney(e.pending_cents)} por validar</p>}
                     {e.status === "CANCELED" && <StatusBadge status="CANCELED" />}
                   </div>
-                </Link>
               </li>
             ))}
           </ul>

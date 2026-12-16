@@ -6,9 +6,9 @@ import { eventSlug } from "./ids";
 import { readImage } from "./images";
 import { assertUuid, parse } from "./validate";
 import type { Organizer } from "./session";
-import { minutesBetween, toTimes } from "@/lib/format";
+import { addDays, limaDateTime, minutesBetween, toLimaParts, toTimes } from "@/lib/format";
 import { MAX_TEAMS, planProblem, planTournament, roundRobin } from "@/lib/tournament";
-import { matchSchema, teamNameSchema, tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
+import { matchSchema, publicFiltersSchema, teamNameSchema, tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
 
 export interface TournamentRow {
   id: string;
@@ -286,6 +286,40 @@ export interface TournamentListItem extends TournamentRow {
   teams: number;
   matches: number;
   played: number;
+}
+
+export type ListedTournament = Pick<TournamentListItem,
+  "id" | "slug" | "name" | "venue" | "district" | "starts_at" | "ends_at" | "teams" | "matches"
+>;
+
+export async function listPublicTournaments(rawFilters: unknown, now = new Date()) {
+  const { q, district, when } = publicFiltersSchema.parse(rawFilters);
+  const like = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const today = toLimaParts(now).date;
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const start = when === "weekend" ? (weekday === 0 ? -1 : 6 - weekday) : 0;
+  const days = when === "weekend" ? 2 : when === "week" ? 7 : 1;
+  const midnight = (offset: number) => limaDateTime(addDays(today, offset), "00:00");
+  const [tournaments, districts] = await Promise.all([
+    query<ListedTournament>(
+      `SELECT t.id, t.slug, t.name, t.venue, t.district, t.starts_at, t.ends_at,
+              (SELECT count(*) FROM tournament_teams WHERE tournament_id = t.id)::int AS teams,
+              (SELECT count(*) FROM tournament_matches WHERE tournament_id = t.id)::int AS matches
+         FROM tournaments t
+        WHERE t.ends_at > $1
+          AND ($2::text IS NULL OR t.name ILIKE $2 OR t.venue ILIKE $2 OR t.district ILIKE $2)
+          AND ($3::text IS NULL OR lower(t.district) = lower($3))
+          AND ($4::timestamptz IS NULL OR t.starts_at >= $4)
+          AND ($5::timestamptz IS NULL OR t.starts_at < $5)
+        ORDER BY t.starts_at, t.id LIMIT 60`,
+      [now, like, district || null, when ? midnight(start) : null, when ? midnight(start + days) : null],
+    ),
+    query<{ district: string }>(
+      `SELECT min(district) AS district FROM tournaments WHERE ends_at > $1 AND district IS NOT NULL
+       GROUP BY lower(district) ORDER BY 1 LIMIT 60`, [now],
+    ),
+  ]);
+  return { tournaments, districts: districts.map((row) => row.district) };
 }
 
 export async function listTournaments(organizerId: string) {

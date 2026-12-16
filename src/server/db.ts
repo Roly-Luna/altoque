@@ -14,13 +14,13 @@ pg.types.setTypeParser(pg.types.builtins.NUMERIC, (v) => Number(v));
 const g = globalThis as unknown as { __altoquePool?: Promise<pg.Pool> };
 
 async function createPool(): Promise<pg.Pool> {
-  if (process.env.DATABASE_URL) {
-    return new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-  }
   if (process.env.AMPLIFY_BACKEND_BRANCH_ARN || process.env.AMPLIFY_BACKEND_URL) {
     const connector = createDatabaseConnector();
     // Pocas conexiones: cada instancia de cómputo de Amplify atiende pocas peticiones a la vez.
-    return new pg.Pool({ ...(await connector.pgConfig()), max: 3 });
+    return new pg.Pool({ ...(await connector.pgConfig()), max: 3, connectionTimeoutMillis: 8000 });
+  }
+  if (process.env.DATABASE_URL) {
+    return new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000 });
   }
   throw new Error("No hay base de datos configurada: define DATABASE_URL (local) o despliega en AWS Amplify.");
 }

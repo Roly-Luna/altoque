@@ -12,7 +12,7 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
   const { desde } = await searchParams;
 
   let initial: EventFormValues = {
-    name: "", venue: "", address: "", district: "", mapsUrl: "", fieldLabel: "", courtLabel: "", modality: "",
+    name: "Pichanga de fútbol 7", venue: "", address: "", district: "", mapsUrl: "", fieldLabel: "", courtLabel: "", modality: "F7",
     date: "", startTime: "20:00", endTime: "21:00", price: "", capacity: "14", notes: "",
   };
   let photoUrl: string | undefined;

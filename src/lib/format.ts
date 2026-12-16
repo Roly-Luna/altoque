@@ -50,7 +50,14 @@ const timeFormat = new Intl.DateTimeFormat("es-PE", { timeZone: TIME_ZONE, hour:
 export const formatDay = (d: Date | string) => capitalize(dayFormat.format(new Date(d)));
 export const formatShortDay = (d: Date | string) => capitalize(shortDay.format(new Date(d)).replace(/\./g, ""));
 export const formatTime = (d: Date | string) => timeFormat.format(new Date(d));
-export const formatTimeRange = (a: Date | string, b: Date | string) => `${formatTime(a)} – ${formatTime(b)}`;
+function clock(value: Date | string) {
+  const { time } = toLimaParts(new Date(value));
+  const hour = Number(time.slice(0, 2));
+  const minutes = time.slice(3);
+  return `${hour % 12 || 12}${minutes === "00" ? "" : `:${minutes}`} ${hour < 12 ? "am" : "pm"}`;
+}
+
+export const formatTimeRange = (a: Date | string, b: Date | string) => `${clock(a)} – ${clock(b)}`;
 
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);

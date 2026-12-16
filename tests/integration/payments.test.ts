@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEvent, getPublicEvent, changeEventStatus } from "@/server/events";
-import { getPaymentByCode, listRegistrations, purgeOldReceipts, reviewPayment } from "@/server/registrations";
+import { getPaymentByCode, listRegistrations, reviewPayment } from "@/server/registrations";
+import { archiveOldEvents } from "@/server/archive";
 import { query } from "@/server/db";
 import { futureInput, makeEvent, makeOrganizer, pay, registration } from "../support/factories";
 
@@ -15,7 +16,7 @@ describe("crear eventos", () => {
   });
 });
 
-describe("pagos sin cuenta", () => {
+describe("pagos de participantes", () => {
   it("multiplica el monto por los cupos y completa los invitados sin nombre", async () => {
     const { event } = await makeEvent();
     const { code } = await pay(event.slug, { spots: 3, guests: ["Pedro"] });
@@ -91,15 +92,16 @@ describe("aislamiento y privacidad", () => {
     expect(status.doc_last).toBe("567");
   });
 
-  it("borra capturas antiguas pero conserva el pago", async () => {
-    const { event } = await makeEvent();
+  it("borra la inscripción revisada solo después de siete días", async () => {
+    const { organizer, event } = await makeEvent();
     const { code } = await pay(event.slug);
+    await reviewPayment(organizer.id, (await registration(code))!.id as string, { decision: "approve" });
     const endedAgo = (days: number) =>
       query(`UPDATE events SET starts_at = now() - make_interval(days => $2, hours => 2), ends_at = now() - make_interval(days => $2, hours => 1) WHERE id = $1`, [event.id, days]);
     await endedAgo(6);
-    expect(await purgeOldReceipts()).toBe(0);
+    expect(await archiveOldEvents(organizer.id)).toBe(0);
     await endedAgo(7);
-    expect(await purgeOldReceipts()).toBe(1);
-    expect(await registration(code)).toMatchObject({ receipt: null, code });
+    expect(await archiveOldEvents(organizer.id)).toBe(1);
+    expect(await registration(code)).toBeNull();
   });
 });

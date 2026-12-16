@@ -40,8 +40,12 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
             {rows.map((r, i) => {
               const diff = r.goalsFor - r.goalsAgainst;
               return (
-                <tr key={r.team.id}>
-                  <td className="text-muted-fg">{i + 1}</td>
+                <tr key={r.team.id} className={i < 3 && r.played ? "bg-ok-soft/40" : undefined}>
+                  <td>
+                    <span className={i < 3 && r.played ? "inline-grid size-7 place-items-center rounded-full bg-lime-fg font-bold text-lime" : "text-muted-fg"}>
+                      {i + 1}
+                    </span>
+                  </td>
                   <th scope="row" className="text-left">
                     <span className="flex items-center gap-2">
                       <TeamBadge team={r.team} className="size-6" />

@@ -111,7 +111,7 @@ export type EventInput = z.input<typeof eventSchema>;
 
 export const eventStatusSchema = z.object({ action: z.enum(["close", "reopen", "cancel"]) });
 
-// --- Pago del participante (sin cuenta) ----------------------------------------------
+// --- Pago del participante -----------------------------------------------------------
 
 export const DOC_TYPES = ["DNI", "CE", "PASAPORTE"] as const;
 export const DOC_LABELS: Record<(typeof DOC_TYPES)[number], string> = {
@@ -123,7 +123,7 @@ export const METHODS = ["YAPE", "PLIN"] as const;
 export type PaymentMethod = (typeof METHODS)[number];
 export const MAX_SPOTS = 10;
 
-export const checkoutSchema = z
+export const participantSchema = z
   .object({
     fullName: text(3, 80, "Tu nombre"),
     docType: z.enum(DOC_TYPES, { error: "Elige el tipo de documento" }),
@@ -131,13 +131,6 @@ export const checkoutSchema = z
     spots: z.coerce.number().int().min(1, { error: "Mínimo 1 cupo" }).max(MAX_SPOTS, { error: `Máximo ${MAX_SPOTS} cupos por pago` }),
     guests: z.array(z.string().trim().max(60, { error: "Máximo 60 caracteres" })).max(MAX_SPOTS - 1).default([]),
     method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
-    operationNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
-      .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" })),
-    // Monto leído de la captura. El servidor exige que sea igual a precio × cupos.
-    receiptAmountCents: z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" }),
     acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
   })
   .superRefine((v, ctx) => {
@@ -149,6 +142,14 @@ export const checkoutSchema = z
     const [pattern, message] = rules[v.docType]!;
     if (!pattern.test(v.docNumber)) ctx.addIssue({ code: "custom", path: ["docNumber"], message });
   });
+
+export const checkoutSchema = participantSchema.safeExtend({
+  operationNumber: z.string().regex(/^\d{4,20}$/, "No se pudo leer el número de operación de tu captura"),
+  securityCode: z.string().regex(/^\d{3}$/).nullish(),
+  receiptAmountCents: z.coerce.number().int().min(1, "No se pudo leer el monto de tu captura"),
+}).refine((v) => v.method !== "YAPE" || !!v.securityCode, {
+  path: ["securityCode"], message: "No se pudo leer el código de seguridad de Yape.",
+});
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 
 export const reviewSchema = z

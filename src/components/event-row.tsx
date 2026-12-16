@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ChevronRight, MapPin } from "lucide-react";
+import { ArrowRight, Clock3, MapPin } from "lucide-react";
 import type { ListedEvent } from "@/server/events";
+import type { ListedTournament } from "@/server/tournaments";
 import { formatMoney, formatTimeRange, TIME_ZONE } from "@/lib/format";
 import { modalityLabel } from "@/lib/validators";
-import { cn } from "./ui";
+import { buttonClasses } from "./ui";
 
 const part = (options: Intl.DateTimeFormatOptions) => {
   const format = new Intl.DateTimeFormat("es-PE", { timeZone: TIME_ZONE, ...options });
@@ -13,33 +14,49 @@ const weekday = part({ weekday: "short" });
 const day = part({ day: "2-digit" });
 const month = part({ month: "short" });
 
-export function EventRow({ event }: { event: ListedEvent }) {
-  const full = event.available === 0;
+export function EventRow({ event }: { event: ListedEvent | ListedTournament }) {
+  const match = "available" in event;
+  const join = match && event.available > 0;
   return (
     <li>
-      <Link href={`/e/${event.slug}`} className="group flex items-center gap-3 px-3 py-4 transition hover:bg-muted sm:gap-4 sm:px-5">
-        <div className="flex w-14 shrink-0 flex-col items-center rounded-md border bg-muted py-1.5 leading-none">
-          <span className="text-[11px] font-medium uppercase text-muted-fg">{weekday(event.starts_at)}</span>
-          <span className="tabular mt-1 text-xl font-semibold">{day(event.starts_at)}</span>
-          <span className="mt-1 text-[11px] uppercase text-muted-fg">{month(event.starts_at)}</span>
+      <Link href={`/${match ? "e" : "t"}/${event.slug}`} prefetch={false}
+        className="group block rounded-2xl border bg-bg p-4 shadow-sm transition hover:border-primary hover:shadow-md sm:p-5">
+        <div className="flex items-start gap-4">
+          <time dateTime={event.starts_at.toISOString()}
+            className="flex w-16 shrink-0 flex-col items-center rounded-xl bg-lime-fg py-2 text-xs font-bold tracking-wider text-white uppercase sm:w-20">
+            {weekday(event.starts_at)}
+            <span className="tabular text-4xl font-black tracking-tight text-lime sm:text-5xl">{day(event.starts_at)}</span>
+            {month(event.starts_at)}
+          </time>
+          <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+            <p className="tabular flex items-center gap-1.5 font-bold">
+              <Clock3 aria-hidden className="size-4 shrink-0" />{formatTimeRange(event.starts_at, event.ends_at)}
+            </p>
+            <h3 className="text-lg leading-tight font-bold group-hover:underline">{event.name}</h3>
+            <p className="flex gap-1 text-muted-fg">
+              <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
+              {[event.venue, event.district].filter(Boolean).join(" · ")}
+            </p>
+            {match && <p className="text-muted-fg">{[event.modality && modalityLabel(event.modality), event.organizer_name].filter(Boolean).join(" · ")}</p>}
+          </div>
         </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate font-medium group-hover:underline">{event.name}</p>
-          <p className="flex items-center gap-1 text-sm text-muted-fg">
-            <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{[event.venue, event.district].filter(Boolean).join(" · ")}</span>
-          </p>
-          <p className="truncate text-sm text-muted-fg">
-            {[formatTimeRange(event.starts_at, event.ends_at), event.modality && modalityLabel(event.modality), event.organizer_name].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <span className="tabular font-semibold">{formatMoney(event.price_cents)}</span>
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", full ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok")}>
-            {full ? "Lleno" : event.available === 1 ? "1 cupo" : `${event.available} cupos`}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {match ? (
+              <>
+                <strong className="tabular text-lg">{formatMoney(event.price_cents)}</strong>
+                <span className={`rounded-full px-2 py-1 text-xs font-bold ${join ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}>
+                  {!join ? "Sin cupos" : event.available === 1 ? "Último cupo" : `${event.available} cupos`}
+                </span>
+              </>
+            ) : (
+              <span className="text-sm"><strong>{event.teams} equipos</strong> · {event.matches} {event.matches === 1 ? "partido" : "partidos"}</span>
+            )}
+          </div>
+          <span className={buttonClasses(join ? "lime" : "outline", "md", "group-hover:brightness-95")}>
+            {join ? "Unirme" : match ? "Ver partido" : "Ver torneo"} <ArrowRight aria-hidden className="size-4" />
           </span>
         </div>
-        <ChevronRight className="hidden size-4 shrink-0 text-muted-fg sm:block" aria-hidden />
       </Link>
     </li>
   );

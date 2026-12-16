@@ -4,7 +4,14 @@ import type { NextConfig } from "next";
 // que produce la carpeta .amplify/ con el bundle de despliegue. No usar `output`.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "tesseract.js"],
+  outputFileTracingIncludes: {
+    "/api/e/*/pagos": [
+      "./node_modules/@tesseract.js-data/spa/4.0.0_best_int/*",
+      "./node_modules/tesseract.js/src/**",
+      "./node_modules/tesseract.js-core/*.wasm.js",
+    ],
+  },
   agentRules: false,
   experimental: { agentUpgrade: false },
   async headers() {

@@ -3,11 +3,10 @@ import { isUniqueViolation, query, queryOne, transaction } from "./db";
 import { AppError, invalidState, notFound } from "./errors";
 import { randomCode } from "./ids";
 import { assertUuid, parse } from "./validate";
-import { env } from "./env";
 import { checkoutSchema, reviewSchema } from "@/lib/validators";
 import { formatMoney, guestNames } from "@/lib/format";
 
-// Pago de un participante SIN cuenta. No hay reservas: el cupo existe solo cuando se envía
+// No hay reservas: el cupo existe solo cuando se envía
 // el pago (captura + número de operación). La organizadora lo aprueba o rechaza; si lo
 // rechaza, el cupo vuelve a quedar libre.
 
@@ -23,6 +22,7 @@ export interface RegistrationRow {
   amount_cents: number;
   method: "YAPE" | "PLIN";
   operation_number: string;
+  security_code: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
@@ -30,7 +30,7 @@ export interface RegistrationRow {
   reviewed_at: Date | null;
 }
 
-export async function submitPayment(slug: string, input: unknown, receipt: { buffer: Buffer; mime: string }) {
+export async function submitPayment(slug: string, input: unknown, receipt: { buffer: Buffer; mime: string }, playerId?: string) {
   const data = parse(checkoutSchema, input);
   const guests = guestNames(data.guests, data.spots);
   try {
@@ -75,8 +75,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
            (event_id, organizer_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents,
-            method, operation_number, receipt, receipt_mime, terms_accepted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
+            method, operation_number, receipt, receipt_mime, terms_accepted_at, player_id, security_code)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now(),$14,$15)
          RETURNING code`,
         [
           event.id,
@@ -92,6 +92,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           data.operationNumber,
           receipt.buffer,
           receipt.mime,
+          playerId,
+          data.method === "YAPE" ? data.securityCode : null,
         ],
       );
       return { code: inserted.rows[0]!.code };
@@ -106,8 +108,15 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
   }
 }
 
-/** Estado del pago para el participante (enlace con código, sin cuenta). Oculta el documento. */
-export async function getPaymentByCode(code: string) {
+export function playerPayments(eventId: string, playerId: string) {
+  return query<{ code: string; status: RegistrationRow["status"] }>(
+    `SELECT code, status FROM registrations WHERE event_id = $1 AND player_id = $2 ORDER BY created_at DESC`,
+    [eventId, playerId],
+  );
+}
+
+/** Los pagos anteriores a la migración siguen disponibles por enlace. */
+export async function getPaymentByCode(code: string, playerId?: string) {
   if (!/^[2-9A-HJKMNP-Z]{10}$/.test(code)) return null;
   return queryOne<{
     code: string;
@@ -134,8 +143,8 @@ export async function getPaymentByCode(code: string) {
             r.method, r.operation_number, r.status, r.reject_reason, r.created_at,
             e.name AS event_name, e.slug AS event_slug, e.venue, e.field_label, e.court_label, e.starts_at, e.ends_at
        FROM registrations r JOIN events e ON e.id = r.event_id
-      WHERE r.code = $1`,
-    [code],
+      WHERE r.code = $1 AND (r.player_id IS NULL OR r.player_id = $2)`,
+    [code, playerId],
   );
 }
 
@@ -143,7 +152,7 @@ export async function listRegistrations(organizerId: string, eventId: string) {
   assertUuid(eventId, "El evento");
   return query<RegistrationRow>(
     `SELECT id, event_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents, method,
-            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, created_at, reviewed_at
+            operation_number, security_code, status, reject_reason, receipt IS NOT NULL AS has_receipt, created_at, reviewed_at
        FROM registrations WHERE event_id = $1 AND organizer_id = $2
       ORDER BY (status = 'PENDING') DESC, created_at ASC`,
     [eventId, organizerId],
@@ -176,20 +185,4 @@ export async function getReceipt(organizerId: string, registrationId: string) {
   );
   if (!row?.receipt || !row.receipt_mime) throw notFound("El comprobante");
   return { buffer: row.receipt, mime: row.receipt_mime };
-}
-
-/**
- * Borra las capturas de eventos que terminaron hace más de RECEIPT_RETENTION_DAYS días, de todos los
- * organizadores (el registro del pago se conserva). Corre al abrir cualquier panel: sin tareas programadas.
- */
-export async function purgeOldReceipts() {
-  const rows = await query<{ id: string }>(
-    `UPDATE registrations r SET receipt = NULL, receipt_mime = NULL
-       FROM events e
-      WHERE r.event_id = e.id AND r.receipt IS NOT NULL
-        AND e.ends_at < now() - make_interval(days => $1)
-      RETURNING r.id`,
-    [env().RECEIPT_RETENTION_DAYS],
-  );
-  return rows.length;
 }

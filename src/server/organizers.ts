@@ -21,7 +21,7 @@ export async function signInWithGoogle(profile: GoogleProfile): Promise<SessionR
 
   const sameEmail = await queryOne<{ id: string }>(`SELECT id FROM organizers WHERE email = $1`, [profile.email]);
   if (sameEmail) {
-    throw new AppError("CONFLICT", "Ya existe una cuenta con ese correo. Entra con la misma cuenta de Google con la que te registraste.");
+    throw new AppError("CONFLICT", "Ya existe una cuenta con ese correo. Usa el método con el que te registraste.");
   }
   try {
     const created = await queryOne<SessionRow>(
