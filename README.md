@@ -1,282 +1,121 @@
-# Al Toque
+# Al Toque ⚽
 
-**Al Toque** es una plataforma web para organizar pichangas y torneos de fútbol amateur en Lima, Perú. Los organizadores publican eventos, controlan cupos, validan pagos por Yape o Plin, arman equipos y registran resultados. Los jugadores encuentran eventos, se inscriben, envían su comprobante y siguen los resultados.
+Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
-Esta es una primera versión funcional: corre completa en tu computadora con Docker y PostgreSQL. No usa servicios en la nube.
+- **Organizadores** entran con Google (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
+- **Jugadores** no crean cuenta: encuentran el evento en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
+- **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
+- **Prueba gratis de 1 mes** (`TRIAL_DAYS`). Aún no se cobra (`ENFORCE_TRIAL=false`).
 
----
+## Funciones
 
-## Contenido
-
-1. [Tecnologías](#tecnologías)
-2. [Arquitectura](#arquitectura)
-3. [Requisitos](#requisitos)
-4. [Instalación y ejecución](#instalación-y-ejecución)
-5. [Configuración](#configuración)
-6. [Acceso a la web](#acceso-a-la-web)
-7. [Usuarios de demostración](#usuarios-de-demostración-solo-entorno-local)
-8. [Datos de prueba](#datos-de-prueba)
-9. [Comandos Docker](#comandos-docker)
-10. [Migraciones](#migraciones)
-11. [Seed](#seed)
-12. [Reiniciar la base de datos desde cero](#reiniciar-la-base-de-datos-desde-cero)
-13. [Desarrollo sin Docker para la app](#desarrollo-sin-docker-para-la-app)
-14. [Pruebas y calidad](#pruebas-y-calidad)
-15. [Retención de datos](#retención-de-datos)
-16. [Solución de errores frecuentes](#solución-de-errores-frecuentes)
-
----
-
-## Tecnologías
-
-| Capa | Tecnología |
+| Dónde | Qué hace |
 |---|---|
-| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Lucide, React Hook Form, Zod |
-| Backend | Route Handlers de Next.js en el **mismo** proyecto, módulos de dominio en `backend/src` |
-| Base de datos | PostgreSQL 17, Prisma 7 (driver adapter `pg`), migraciones versionadas |
-| Seguridad | Argon2id para contraseñas, sesiones en BD con cookie HttpOnly, validación Zod en servidor |
-| Infraestructura | Docker, Docker Compose, un solo script `./start.sh` |
-| Pruebas | Vitest (unitarias + integración contra PostgreSQL real), ESLint, `tsc` |
+| `/eventos` | Explorador público: búsqueda y filtros por distrito, fecha y precio. Lista todos los eventos abiertos. |
+| `/e/<slug>` | Página del evento: campo y cancha, Google Maps, foto de la cancha y pago. |
+| `/p/<código>` | Estado del pago para el jugador. |
+| `/t/<slug>` | Torneo público: tabla de posiciones y partidos. |
+| `/panel` | Eventos: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
+| `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
+| `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
+| `/panel/cobros` | Números de Yape y Plin, titular y QR. |
 
-## Arquitectura
+**Pago.** El número de operación y el monto se leen de la captura en el navegador y no se pueden editar. Si el monto no es igual a precio × cupos, el pago no se envía; el servidor lo vuelve a comprobar. Esa lectura ocurre en el dispositivo del jugador, así que no reemplaza la revisión: quien organiza confirma cada pago en su app.
 
-Monolito modular: **una sola aplicación** Next.js contiene la interfaz, la API y la lógica de negocio. No hay microservicios.
+**Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
 
-```text
-Navegador ──HTTP──► Next.js (contenedor "app")
-                     ├─ frontend/app        páginas (Server Components) y /api (Route Handlers)
-                     ├─ backend/src         módulos de dominio, autorización, Prisma
-                     └─ shared/             validaciones Zod y formatos usados en ambos lados
-                              │
-                              ▼
-                     PostgreSQL 17 (contenedor "db", volumen persistente)
+**Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
+
+Stack: Next.js 16 (React 19, TypeScript) en la raíz y PostgreSQL 17, desplegado en **AWS Amplify** (Node.js 24). No hay Python ni servidor aparte: la API son las rutas `src/app/api/**`.
+
+```
+src/app/         páginas y API (Next.js App Router)
+src/server/      lógica de servidor: BD, sesión, Google, eventos, pagos (nunca se importa en el navegador)
+src/components/  UI
+src/lib/         código compartido: validaciones, formato, lectura de capturas
+migrations/      SQL que Amplify aplica en cada deploy
+amplify.jsonc    configuración de Amplify
 ```
 
-Detalle en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), el modelo de datos en [docs/DATABASE.md](docs/DATABASE.md) y los recorridos de usuario en [docs/USER_FLOWS.md](docs/USER_FLOWS.md).
+## Desarrollo local (Docker)
 
-```text
-.
-├── start.sh / stop.sh        levantar y detener todo
-├── .env.example              variables de entorno (copiar a .env)
-├── docker/                   Dockerfile, docker-compose.yaml, entrypoint, init de PostgreSQL
-├── scripts/                  wait-for-db.sh, healthcheck.sh, utilidades de desarrollo
-├── frontend/                 proyecto Next.js (páginas, componentes, API)
-├── backend/                  dominio, Prisma (schema, migraciones, seed), pruebas
-├── shared/                   código isomórfico (validadores, etiquetas, formato)
-└── docs/                     arquitectura, base de datos y flujos
-```
-
-## Requisitos
-
-- **Docker Desktop** (macOS/Windows) o Docker Engine (Linux) con **Docker Compose v2** (`docker compose`).
-- Puertos libres: `3000` (web) y `5433` en `127.0.0.1` (PostgreSQL para herramientas). Se pueden cambiar.
-- Solo para desarrollo y pruebas fuera de Docker: **Node.js 22 o superior** y npm 11.
-
-No necesitas instalar PostgreSQL.
-
-## Instalación y ejecución
+Docker es solo para local: `docker/`, `start.sh`, `stop.sh` y `.dockerignore` están en `.gitignore` y no se suben.
 
 ```bash
-git clone <url-del-repositorio> al-toque
-cd al-toque
-chmod +x start.sh stop.sh
-./start.sh
+./start.sh         # build de producción (como en Amplify) → http://localhost:3000
+./start.sh dev     # modo desarrollo con recarga en caliente
+./stop.sh          # detiene (los datos se conservan); ./stop.sh --reset borra la BD local
 ```
 
-`./start.sh`:
+`start.sh` crea `.env` si no existe, levanta PostgreSQL 17 (puerto 5433), aplica migraciones y carga datos demo. En `/ingresar` aparece **«Entrar como demo»**, que solo funciona en localhost, así que puedes probar sin configurar Google.
 
-1. Verifica que Docker y Docker Compose estén instalados y funcionando.
-2. Crea `.env` desde `.env.example` si no existe (con un `AUTH_SECRET` aleatorio) y te avisa.
-3. Construye la imagen y levanta `db` y `app` con `docker compose ... up --build -d --wait`.
-4. Espera a que ambos contenedores estén **healthy**. Si algo falla, muestra el estado y los últimos logs y termina con error.
-5. Imprime las direcciones de acceso.
-
-Al arrancar, el contenedor `app` espera a PostgreSQL, aplica las migraciones pendientes, carga los datos de demostración (si `SEED_DEMO_DATA=true`) e inicia Next.js.
-
-Los argumentos extra se pasan a `docker compose up`, por ejemplo `./start.sh --force-recreate`.
-
-Para detener todo **sin borrar datos**:
+Sin Docker para la app (solo la BD):
 
 ```bash
-./stop.sh
+docker compose -f docker/docker-compose.yaml up -d db
+npm install && npm run db:migrate && npm run db:seed && npm run dev
 ```
 
-## Configuración
-
-Copia el archivo de ejemplo (start.sh lo hace por ti si no existe):
+Verificación:
 
 ```bash
-cp .env.example .env
+npm run lint && npm run typecheck
+npm test                 # unitarias + integración (usa TEST_DATABASE_URL, una BD separada)
+npm run build:amplify    # mismo build que Amplify → .amplify/
 ```
 
-| Variable | Uso |
-|---|---|
-| `APP_PORT` | Puerto de la web en tu máquina (por defecto 3000). Si lo cambias, cambia también `APP_URL`. |
-| `APP_URL` | URL base para enlaces de WhatsApp y de recuperación de contraseña. |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Credenciales de la base de datos local. |
-| `DB_HOST_PORT` | Puerto de PostgreSQL publicado solo en `127.0.0.1` (por defecto 5433). |
-| `DATABASE_URL` | Conexión desde el contenedor (host `db`). Docker Compose la fija a partir de las variables anteriores. |
-| `DATABASE_URL_HOST`, `TEST_DATABASE_URL` | Conexiones desde tu máquina (Prisma Studio, desarrollo y pruebas). |
-| `AUTH_SECRET` | Secreto de al menos 32 caracteres para el HMAC de tokens de sesión. |
-| `SESSION_TTL_DAYS`, `COOKIE_SECURE` | Duración de la sesión; `COOKIE_SECURE=true` solo con HTTPS. |
-| `UPLOAD_DIR`, `MAX_UPLOAD_MB` | Carpeta de archivos (volumen Docker) y tamaño máximo por archivo. |
-| `MAIL_DRIVER`, `MAIL_FROM`, `ENABLE_DEV_MAILBOX` | Correo local: los mensajes se guardan en la BD y se ven en `/dev/mailbox`. |
-| `SEED_DEMO_DATA` | `true` carga datos de demostración al arrancar. **Nunca en producción.** |
-| `EXPORT_RETENTION_DAYS`, `RECEIPT_RETENTION_DAYS` | Retención de reportes (7 días) y de imágenes de comprobantes. |
-| `MAINTENANCE_INTERVAL_SECONDS` | Cada cuánto se liberan reservas vencidas y se ofrecen cupos de la lista de espera. |
+> **Si desaparecen `docker/`, `start.sh` o `stop.sh`:** pasa al cambiar a una rama que todavía los versiona (como `main` antes del merge) y volver. Recupéralos con `cp -R tmp/docker-respaldo/. .`. Deja de ocurrir cuando esta rama llegue a `dev`, `qa` y `main`.
 
-Si los puertos están ocupados, cambia `APP_PORT` (y `APP_URL`) o `DB_HOST_PORT` en `.env` y vuelve a ejecutar `./start.sh`.
+## Ramas y despliegue
 
-## Acceso a la web
-
-| Servicio | Dirección |
-|---|---|
-| Web | <http://localhost:3000> |
-| Salud de la app | <http://localhost:3000/api/health> |
-| Bandeja de correo local | <http://localhost:3000/dev/mailbox> (si `ENABLE_DEV_MAILBOX=true`) |
-| PostgreSQL (herramientas) | `localhost:5433`, base `al_toque` (solo desde tu máquina) |
-
-**Prisma Studio** (explorador visual de la base de datos), con los contenedores levantados y las dependencias instaladas (`npm install`):
-
-```bash
-npm run db:studio
-```
-
-Usa `DATABASE_URL_HOST` (puerto 5433) y abre <http://localhost:5555>.
-
-## Usuarios de demostración (solo entorno local)
-
-> Estas credenciales existen únicamente en los datos de demostración locales. **Nunca las uses en producción** ni actives `SEED_DEMO_DATA` fuera de tu computadora.
-
-Contraseña para todas: `AlToque123`
-
-| Rol | Correo | Qué ver |
+| Rama | Amplify | Base de datos |
 |---|---|---|
-| Organizador | `organizador@altoque.local` | Carlos Ramírez Soto, organización "Pichangas Miraflores". Dashboard, eventos, pagos pendientes, equipos y resultados. |
-| Organizador 2 | `organizador2@altoque.local` | María Fernanda Torres, "Liga Surco F7". Sirve para comprobar el aislamiento entre organizadores. |
-| Jugador | `jugador@altoque.local` | Diego Quispe Huamán. Tiene una reserva por pagar, un pago en revisión y un lugar en una lista de espera. |
-| Administrador | `admin@altoque.local` | Resumen general de la plataforma en `/admin`. |
+| `feat/*` | — (solo local) | Docker |
+| `dev` (y `qa`) | entorno `preview` | propia de la rama |
+| `main` | entorno `production` | propia de producción |
 
-Además hay 15 jugadores con nombres y distritos de Lima (por ejemplo `luis.mendoza@altoque.local`, `jorge.paredes@altoque.local`), con la misma contraseña.
+Cada deploy aplica los archivos nuevos de `migrations/`. No edites una migración ya desplegada: crea otra.
 
-## Datos de prueba
+Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → merge a `main` (producción).
 
-El seed crea eventos coherentes con Lima:
+### Configurar Amplify (una sola vez)
 
-- **Pichanga de los jueves — Miraflores**: publicada, con cupos, pagos pendientes, aprobados y rechazados.
-- **Pichanga sabatina — Surquillo**: llena, con lista de espera.
-- **Pichanga del martes — Miraflores (3 ediciones)**: finalizadas en semanas anteriores, con equipos, partidos y goles (alimentan las estadísticas del dashboard).
-- **Pichanga nocturna — Barranco**: borrador.
-- **Copa Navidad F7 — San Borja**: torneo finalizado con 6 partidos y tabla de posiciones.
-- **Torneo Relámpago F7 — Surco**: torneo publicado con fixture programado.
-- **Fulbito gratuito de domingo — San Miguel**: evento gratuito.
+1. **Crear la app.** En `console.aws.amazon.com/amplifygen3` ve a *Deploy from GitHub*, elige este repo y la rama `main`, deja el directorio raíz en `./` y pulsa *Create and Deploy*. Amplify lee `amplify.jsonc`, que define el build `npx adapter-nextjs build` y la base de datos.
+2. **Crear el backend y la base de datos.** Con la CLI ([instalación](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)): `aws amplifygen3 deploy` desde `main`. Esto se hace solo la primera vez; después, cada push despliega y aplica `migrations/`.
+3. **Desplegar `dev` y `qa` en preview:**
+   ```bash
+   aws amplifygen3 env edit --env preview --git-branch dev --git-branch qa --deploy-on-push enable
+   ```
+4. **Variables por entorno.** Repite con `--env preview` y la URL de preview:
+   ```bash
+   aws amplifygen3 var set APP_URL https://<tu-dominio-prod> --env production
+   aws amplifygen3 var set AUTH_SECRET "$(openssl rand -hex 32)" --secret --env production
+   aws amplifygen3 var set GOOGLE_CLIENT_ID <id> --env production
+   aws amplifygen3 var set GOOGLE_CLIENT_SECRET <secreto> --secret --env production
+   ```
+   No definas `DATABASE_URL`, `ALLOW_DEV_LOGIN` ni `SEED_DEMO_DATA` en Amplify. La app se conecta a la base de datos de Amplify con su conector oficial, y el acceso demo queda desactivado.
+5. **Google OAuth.** En Google Cloud Console ve a *APIs y servicios → Credenciales → Crear ID de cliente OAuth (Aplicación web)*. Agrega como *URI de redireccionamiento autorizado*, por entorno:
+   - `http://localhost:3000/api/auth/google/callback`
+   - `https://<url-preview>/api/auth/google/callback`
+   - `https://<url-produccion>/api/auth/google/callback`
 
-También crea métodos de pago Yape/Plin con QR de demostración y los planes (Demostración, Evento individual S/ 10 + IGV = S/ 11.80, Pro S/ 40 + IGV = S/ 47.20). **No se realizan cobros reales.**
+### Costo (plan Basic de Amplify)
 
-## Comandos Docker
+Para no salir del plan gratuito:
 
-```bash
-# Estado de los contenedores
-docker compose -f docker/docker-compose.yaml ps
+- Hay solo 6 tablas. La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
+- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del evento (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
+- No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
+- Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
+- El QR, las fotos y los logos se sirven con caché de CDN.
+- La lectura de capturas (OCR) corre en el celular del jugador, no en el servidor.
 
-# Logs de la aplicación / de la base de datos
-docker compose -f docker/docker-compose.yaml logs -f app
-docker compose -f docker/docker-compose.yaml logs -f db
+## Seguridad
 
-# Reiniciar solo la app (los datos se conservan)
-docker compose -f docker/docker-compose.yaml restart app
-
-# Consola de PostgreSQL
-docker compose -f docker/docker-compose.yaml exec db psql -U al_toque -d al_toque
-
-# Proceso de retención (simulación / aplicar)
-docker compose -f docker/docker-compose.yaml exec app node backend/dist/retention.mjs
-docker compose -f docker/docker-compose.yaml exec app node backend/dist/retention.mjs --apply
-```
-
-## Migraciones
-
-Las migraciones están en `backend/prisma/migrations` y **se versionan**. El contenedor las aplica automáticamente al arrancar (`prisma migrate deploy`).
-
-Para crear una migración nueva durante el desarrollo (con `db` levantado):
-
-```bash
-npm install
-# 1. Edita backend/prisma/schema.prisma
-npm run db:migrate:dev -- --name descripcion_del_cambio
-# 2. Revisa el SQL generado y vuelve a ejecutar ./start.sh
-```
-
-Aplicar migraciones pendientes manualmente desde tu máquina: `npm run db:migrate`.
-
-## Seed
-
-El seed (`backend/prisma/seed.ts`) es **idempotente**: se puede ejecutar varias veces sin duplicar datos (usa correos, slugs y códigos de plan como claves). Corre en cada arranque del contenedor si `SEED_DEMO_DATA=true`.
-
-Ejecutarlo manualmente:
-
-```bash
-npm run db:seed                                                      # desde tu máquina
-docker compose -f docker/docker-compose.yaml exec app node backend/dist/seed.mjs   # dentro del contenedor
-```
-
-## Reiniciar la base de datos desde cero
-
-`./stop.sh` **no** borra datos. Para eliminar la base de datos y los archivos subidos (comprobantes, imágenes) y empezar de cero:
-
-```bash
-# ATENCIÓN: borra de forma irreversible todos los datos locales.
-docker compose -f docker/docker-compose.yaml down -v
-./start.sh
-```
-
-Los volúmenes se llaman `al-toque-postgres-data` y `al-toque-uploads-data`.
-
-## Desarrollo sin Docker para la app
-
-PostgreSQL sigue corriendo en Docker; la app corre en tu máquina con recarga en caliente:
-
-```bash
-npm install
-docker compose --env-file .env -f docker/docker-compose.yaml up -d db --wait
-npm run db:migrate
-npm run db:seed
-npm run dev            # http://localhost:3000 (usa DATABASE_URL_HOST y ./uploads)
-```
-
-Si el contenedor `app` está usando el puerto 3000, detenlo antes (`docker compose -f docker/docker-compose.yaml stop app`) o usa `npm run dev -- -p 3001`.
-
-## Pruebas y calidad
-
-Las pruebas de integración usan una base de datos **separada** (`al_toque_test`, creada automáticamente por el contenedor `db`), nunca la de desarrollo.
-
-```bash
-npm run lint         # ESLint
-npm run typecheck    # TypeScript
-npm test             # Vitest: unitarias + integración contra PostgreSQL (requiere db levantado)
-npm run test:unit    # solo unitarias (sin base de datos)
-npm run build        # build de producción
-./scripts/test-persistence.sh   # verifica que los datos sobreviven a stop/start y a reinicios
-```
-
-## Retención de datos
-
-- Reportes exportados (CSV/PDF): se conservan **7 días** y luego se eliminan.
-- Imágenes de comprobantes: se purgan `RECEIPT_RETENTION_DAYS` días después de finalizado o cancelado el evento. El registro del pago **se conserva**.
-- Sesiones vencidas, tokens de recuperación usados y correos locales antiguos se eliminan.
-- Nunca se borran pagos, pedidos de la plataforma ni la auditoría.
-
-El proceso corre en modo simulación por defecto (`npm run retention`) y solo borra con `--apply`. Detalle en [docs/DATABASE.md](docs/DATABASE.md#retención-de-datos).
-
-## Solución de errores frecuentes
-
-| Problema | Solución |
-|---|---|
-| `Docker no está en ejecución` | Abre Docker Desktop y espera a que diga "running". |
-| `port is already allocated` | Cambia `APP_PORT`/`APP_URL` o `DB_HOST_PORT` en `.env` y ejecuta `./start.sh`. |
-| La app no queda *healthy* | `docker compose -f docker/docker-compose.yaml logs -f app`. Revisa que `AUTH_SECRET` tenga 32 caracteres o más. |
-| Cambié `POSTGRES_PASSWORD` y la app no conecta | La contraseña se fija al crear el volumen. Vuelve al valor anterior o reinicia la base de datos (`down -v`). |
-| `npm test` falla al conectar | Levanta la base de datos: `docker compose --env-file .env -f docker/docker-compose.yaml up -d db --wait`. |
-| No me llega el correo de recuperación | En local los correos se guardan en la BD: ábrelos en `/dev/mailbox`. |
-| Quiero empezar de cero | Ver [Reiniciar la base de datos desde cero](#reiniciar-la-base-de-datos-desde-cero). |
-| Cambios en el código no aparecen en Docker | `./start.sh` reconstruye la imagen; si persiste, `./start.sh --force-recreate`. |
+- **Sesión:** cookie `HttpOnly` firmada; no se usa LocalStorage. Se invalida subiendo `session_version`.
+- **Propiedad de los datos:** `organizer_id` siempre sale de la sesión, nunca del navegador.
+- **CSRF:** las mutaciones exigen el header `x-altoque` y validan el origen.
+- **Páginas públicas:** no exponen correos, documentos completos ni capturas.
+- **Capturas:** se validan por sus bytes. El número de operación es único por organizador y medio de pago, para evitar capturas repetidas.
+- **Validación de pagos:** no hay verificación bancaria automática. Quien organiza confirma cada pago en su app de Yape o Plin.
+- **Base de datos:** RLS activado en todas las tablas, así la Data API de Amplify no las expone.

@@ -1,26 +1,40 @@
 {
   "name": "al-toque",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Al Toque — Tu pichanga, al toque. Plataforma para organizar pichangas y torneos amateur en Perú.",
   "type": "module",
+  "description": "Al Toque: pichangas con pago por Yape o Plin, listo para AWS Amplify.",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=24"
+  },
+  "allowScripts": {
+    "esbuild@0.25.4": true,
+    "tesseract.js": false,
+    "fsevents": false
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "build:amplify": "adapter-nextjs build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs"
   },
   "dependencies": {
+    "@aws-amplifygen3/adapter-nextjs": "1.1.0",
+    "@aws-amplifygen3/db-js": "1.0.0",
     "@fontsource-variable/inter": "5.3.2",
-    "@hookform/resolvers": "7.0.16",
-    "@node-rs/argon2": "2.2.2",
-    "@prisma/adapter-pg": "7.10.1",
-    "@prisma/client": "7.10.1",
-    "dotenv": "18.0.10",
     "lucide-react": "1.91.0",
     "next": "16.5.1",
     "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-hook-form": "7.93.0",
     "server-only": "0.0.1",
+    "tesseract.js": "7.0.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -29,39 +43,11 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "esbuild": "0.28.2",
+    "dotenv": "18.0.10",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
-    "jsdom": "31.3.0",
-    "prisma": "7.10.1",
     "tailwindcss": "4.3.5",
-    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
-  },
-  "allowScripts": {
-    "@prisma/engines@7.10.1": true,
-    "esbuild@0.28.2": true,
-    "prisma@7.10.1": true,
-    "fsevents": false
-  },
-  "scripts": {
-    "dev": "node scripts/with-host-env.mjs next dev frontend",
-    "build": "npm run db:generate && next build frontend && npm run build:scripts",
-    "build:scripts": "node scripts/build-scripts.mjs",
-    "start": "next start frontend",
-    "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node scripts/with-host-env.mjs --test vitest run",
-    "test:watch": "node scripts/with-host-env.mjs --test vitest",
-    "test:unit": "vitest run --project unit",
-    "db:generate": "prisma generate --config backend/prisma.config.ts",
-    "db:migrate": "node scripts/with-host-env.mjs prisma migrate deploy --config backend/prisma.config.ts",
-    "db:migrate:dev": "node scripts/with-host-env.mjs prisma migrate dev --config backend/prisma.config.ts",
-    "db:seed": "node scripts/with-host-env.mjs tsx backend/prisma/seed.ts",
-    "db:studio": "node scripts/with-host-env.mjs prisma studio --config backend/prisma.config.ts",
-    "retention": "node scripts/with-host-env.mjs tsx backend/scripts/retention.ts",
-    "docker:up": "./start.sh",
-    "docker:down": "./stop.sh"
   }
 }
