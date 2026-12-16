@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { CalendarCheck, ScanText, Trophy } from "lucide-react";
 import { Alert, ButtonLink } from "@/components/ui";
 import { SiteHeader } from "@/components/site-shell";
-import { DevLoginButton } from "@/components/dev-login-button";
-import { devLoginEnabled, env, googleConfigured } from "@/server/env";
+import { AuthForms, Divider } from "@/components/auth-forms";
+import { DevLoginButtons } from "@/components/dev-login-button";
+import { devLoginEnabled, googleConfigured, passwordConfigured } from "@/server/env";
 import { currentOrganizer } from "@/server/session";
+import { originFrom } from "@/server/url";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
@@ -15,40 +18,63 @@ const ERRORS: Record<string, string> = {
   cuenta_existente: "Ya existe una cuenta con ese correo. Entra con la misma cuenta de Google con la que te registraste.",
   correo_no_verificado: "Tu correo de Google no está verificado. Verifícalo en Google e inténtalo de nuevo.",
   google: "No pudimos completar el inicio de sesión con Google. Inténtalo de nuevo.",
-  google_no_configurado: "El inicio de sesión con Google aún no está configurado (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET).",
+  google_no_configurado: "El acceso con Google aún no está disponible.",
 };
+const PERKS = [
+  { icon: CalendarCheck, text: "Crea tu pichanga en un minuto y repítela cada semana" },
+  { icon: ScanText, text: "Leemos el monto y la operación de cada captura" },
+  { icon: Trophy, text: "Arma torneos con calendario y tabla automática" },
+];
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; aviso?: string; crear?: string }> }) {
   if (await currentOrganizer()) redirect("/panel");
-  const { error } = await searchParams;
-  const h = await headers();
-  const origin = env().APP_URL ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const showDev = devLoginEnabled(origin);
+  const { error, aviso, crear } = await searchParams;
+  const google = googleConfigured();
+  const password = passwordConfigured();
 
   return (
     <>
-      <SiteHeader />
-      <main className="mx-auto max-w-sm px-4 py-14">
-        <h1 className="text-2xl font-bold tracking-tight">Ingresa a tu panel</h1>
-        <p className="mt-2 text-muted-fg">
-          Solo para organizadores. Tus jugadores pagan desde el link del evento, sin cuenta.
-        </p>
-        {error && ERRORS[error] && (
-          <Alert tone="bad" className="mt-6">
-            {ERRORS[error]}
-          </Alert>
-        )}
-        <div className="mt-8 space-y-3">
-          <ButtonLink href="/api/auth/google" prefetch={false} variant="outline" size="lg" className="w-full" aria-disabled={!googleConfigured()}>
-            <GoogleIcon />
-            Continuar con Google
-          </ButtonLink>
-          {showDev && <DevLoginButton />}
-        </div>
-        <p className="mt-6 text-xs text-muted-fg">
-          Al continuar aceptas los <a href="/terminos" className="underline">términos y la política de privacidad</a>. Si es tu
-          primera vez, se crea tu cuenta con 1 mes de prueba gratis.
-        </p>
+      <SiteHeader action={<span />} />
+      <main className="mx-auto grid max-w-5xl gap-10 px-4 py-8 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-16">
+        <section className="pitch hidden rounded-[2rem] p-10 lg:block">
+          <h2 className="text-4xl font-extrabold text-balance">Tú pon la pelota. Nosotros cuidamos las cuentas.</h2>
+          <ul className="mt-8 space-y-5">
+            {PERKS.map((p) => (
+              <li key={p.text} className="flex items-center gap-4 font-semibold">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-lime text-lime-fg">
+                  <p.icon className="size-5.5" aria-hidden />
+                </span>
+                {p.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mx-auto w-full max-w-md">
+          <h1 className="text-3xl font-extrabold">Organiza con Al Toque</h1>
+          <p className="mt-1 text-muted-fg">Tu primer mes es gratis. ¿Solo vas a jugar? No necesitas cuenta: usa el link de tu evento.</p>
+          <div className="surface mt-6 space-y-5 p-5 sm:p-6">
+            {aviso === "confirmado" && <Alert tone="ok">¡Correo confirmado! Ya puedes entrar con tu contraseña.</Alert>}
+            {error && ERRORS[error] && <Alert tone="bad">{ERRORS[error]}</Alert>}
+            {google && (
+              <ButtonLink href="/api/auth/google" prefetch={false} variant="outline" size="lg" className="w-full">
+                <GoogleIcon />
+                Continuar con Google
+              </ButtonLink>
+            )}
+            {google && password && <Divider>o con tu correo</Divider>}
+            {password && <AuthForms initialView={crear ? "signup" : "login"} />}
+            {!google && !password && <Alert tone="warn">El acceso está en mantenimiento. Vuelve a intentarlo en unos minutos.</Alert>}
+            {devLoginEnabled(originFrom(await headers())) && <DevLoginButtons />}
+          </div>
+          <p className="mt-4 text-center text-xs text-muted-fg">
+            Al continuar aceptas los{" "}
+            <a href="/terminos" className="font-semibold underline">
+              términos y la política de privacidad
+            </a>
+            .
+          </p>
+        </section>
       </main>
     </>
   );

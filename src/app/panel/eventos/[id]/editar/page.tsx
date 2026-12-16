@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { getOwnedEventWithStats } from "@/server/events";
 import { isAppError } from "@/server/errors";
 import { EventForm } from "@/components/event-form";
+import { PageHeader } from "@/components/ui";
 import { centsToInput, toLimaParts } from "@/lib/format";
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -15,11 +14,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const start = toLimaParts(event.starts_at);
 
   return (
-    <div className="mx-auto max-w-lg space-y-5">
-      <Link href={`/panel/eventos/${event.id}`} className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden /> Volver
-      </Link>
-      <h1 className="text-xl font-bold">Editar evento</h1>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader back={{ href: `/panel/eventos/${event.id}`, label: "Volver" }} title="Editar evento" />
       <EventForm
         eventId={event.id}
         photoUrl={event.photo_v ? `/api/foto/${event.id}?v=${event.photo_v}` : undefined}

@@ -11,17 +11,17 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--overlay)] p-3 sm:items-center" onClick={onClose} role="presentation">
+    <div className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-[var(--overlay)] backdrop-blur-[2px] p-3 sm:items-center" onClick={onClose} role="presentation">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-bg p-4 text-left shadow-xl"
+        className="max-h-[92dvh] w-full max-w-md animate-sheet overflow-y-auto rounded-3xl bg-card p-5 text-left shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between gap-3">
-          <h3 className="font-semibold">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1 hover:bg-muted" autoFocus>
+          <h3 className="text-lg font-bold">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-2 hover:bg-muted" autoFocus>
             <X className="size-5" aria-hidden />
           </button>
         </div>

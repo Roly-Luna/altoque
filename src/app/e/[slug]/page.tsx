@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
+import { CalendarDays, MapPin, Megaphone, Navigation, Users } from "lucide-react";
 import { getPublicEvent, isOpenForPayments } from "@/server/events";
 import { CheckoutForm } from "@/components/checkout-form";
-import { Alert, Progress } from "@/components/ui";
+import { Alert, IconTile, Progress } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { modalityLabel } from "@/lib/validators";
 import { formatCourt, formatDay, formatMoney, formatTimeRange, mapsLink } from "@/lib/format";
@@ -26,61 +26,71 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const free = Math.max(event.capacity - event.taken, 0);
   const open = isOpenForPayments(event);
   const court = formatCourt(event.field_label, event.court_label);
-  const location = [event.venue, event.address, event.district].filter(Boolean).join(" · ");
+  const location = [event.address, event.district].filter(Boolean).join(" · ");
+
+  const price = formatMoney(event.price_cents);
 
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-lg px-4 py-8">
-        <p className="text-sm font-medium text-primary">{event.organizer_name}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-balance">{event.name}</h1>
-
-        <ul className="mt-5 space-y-2 text-[15px]">
-          <li className="flex items-center gap-2.5">
-            <CalendarDays className="size-4 text-muted-fg" aria-hidden />
-            {formatDay(event.starts_at)}
-          </li>
-          <li className="flex items-center gap-2.5">
-            <Clock className="size-4 text-muted-fg" aria-hidden />
-            {formatTimeRange(event.starts_at, event.ends_at)}
-            {event.modality && ` · ${modalityLabel(event.modality)}`}
-          </li>
-          <li className="flex items-start gap-2.5">
-            <MapPin className="mt-0.5 size-4 shrink-0 text-muted-fg" aria-hidden />
-            <div>
-              {location}
-              {court && <span className="block font-medium">{court}</span>}
-              <a className="text-sm font-medium text-primary underline underline-offset-2" href={mapsLink(event)} target="_blank" rel="noreferrer">
-                Ver en Google Maps
-              </a>
-            </div>
-          </li>
-        </ul>
-
-        {event.photo_v && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/foto/${event.id}?v=${event.photo_v}`} alt={`Vista de la cancha en ${event.venue}`} className="mt-5 max-h-72 w-full rounded-xl border object-cover" />
-        )}
-
-        <div className="mt-5 flex items-end justify-between gap-4 rounded-xl border p-4">
-          <div>
-            <p className="text-sm text-muted-fg">Por persona</p>
-            <p className="text-2xl font-bold tabular">{formatMoney(event.price_cents)}</p>
-          </div>
-          <div className="w-40 text-right">
-            <p className="flex items-center justify-end gap-1.5 text-sm font-medium">
-              <Users className="size-4 text-muted-fg" aria-hidden />
-              {free > 0 ? `${free} cupo${free === 1 ? "" : "s"} libre${free === 1 ? "" : "s"}` : "Completo"}
-            </p>
-            <div className="mt-2">
-              <Progress value={event.taken} max={event.capacity} label={`${event.taken} de ${event.capacity} cupos ocupados`} />
+      <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-10 lg:py-10">
+        <section className="stagger space-y-4 lg:sticky lg:top-24">
+          <div className="pitch overflow-hidden rounded-3xl">
+            {event.photo_v && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/foto/${event.id}?v=${event.photo_v}`} alt={`Vista de la cancha en ${event.venue}`} className="h-44 w-full object-cover sm:h-64" />
+            )}
+            <div className="p-5 sm:p-7">
+              <p className="text-sm font-semibold text-lime">Organiza {event.organizer_name}</p>
+              <h1 className="mt-1 text-3xl font-extrabold text-balance sm:text-4xl">{event.name}</h1>
+              <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+                <p>
+                  <span className="font-display text-3xl font-extrabold tabular">{price}</span> <span className="text-white/85">por persona</span>
+                </p>
+                <p className="flex items-center gap-2 rounded-full bg-lime px-4 py-1.5 font-bold text-lime-fg">
+                  <Users className="size-4" aria-hidden />
+                  {free > 1 ? `Quedan ${free} cupos` : free === 1 ? "¡Queda 1 cupo!" : "Completo"}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        {event.notes && <p className="mt-4 whitespace-pre-line rounded-xl bg-muted p-4 text-sm">{event.notes}</p>}
+          <Progress value={event.taken} max={event.capacity} label={`${event.taken} de ${event.capacity} cupos ocupados`} />
 
-        <section className="mt-10" aria-label="Pagar mi cupo">
+          <ul className="surface divide-y">
+            <li className="flex items-center gap-4 p-4">
+              <IconTile icon={CalendarDays} />
+              <div>
+                <p className="font-bold">{formatDay(event.starts_at)}</p>
+                <p className="text-muted-fg">
+                  {formatTimeRange(event.starts_at, event.ends_at)}
+                  {event.modality && ` · ${modalityLabel(event.modality)}`}
+                </p>
+              </div>
+            </li>
+            <li className="flex items-center gap-4 p-4">
+              <IconTile icon={MapPin} tone="sky" />
+              <div className="min-w-0 flex-1">
+                <p className="font-bold">
+                  {event.venue}
+                  {court && `, ${court}`}
+                </p>
+                {location && <p className="text-muted-fg">{location}</p>}
+                <a className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary underline underline-offset-4" href={mapsLink(event)} target="_blank" rel="noreferrer">
+                  <Navigation className="size-4" aria-hidden /> Cómo llegar
+                </a>
+              </div>
+            </li>
+            {event.notes && (
+              <li className="flex items-start gap-4 p-4">
+                <IconTile icon={Megaphone} tone="sun" />
+                <p className="self-center whitespace-pre-line">{event.notes}</p>
+              </li>
+            )}
+          </ul>
+        </section>
+
+        <section aria-label="Pagar mi cupo" className="min-w-0">
           {event.status === "CANCELED" ? (
             <Alert tone="bad">Este evento fue cancelado.</Alert>
           ) : !open ? (
@@ -94,11 +104,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               slug={event.slug}
               priceCents={event.price_cents}
               free={free}
-              holderName={event.holder_name ?? event.organizer_name}
-              organizerId={event.organizer_id}
-              yapePhone={event.yape_phone}
-              plinPhone={event.plin_phone}
-              hasQr={event.has_qr}
+              payee={{
+                holderName: event.holder_name ?? event.organizer_name,
+                yapePhone: event.yape_phone,
+                plinPhone: event.plin_phone,
+                qrUrl: event.qr_v ? `/api/qr/${event.organizer_id}?v=${event.qr_v}` : null,
+              }}
             />
           )}
         </section>

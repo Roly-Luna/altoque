@@ -1,15 +1,15 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { AppError, isAppError } from "./errors";
-import { env } from "./env";
 import { readSession, SESSION_COOKIE, type Organizer } from "./session";
+import { originFrom } from "./url";
 
 // Envoltorio común de las rutas /api: sesión, protección CSRF, errores JSON consistentes.
 
 export const CSRF_HEADER = "x-altoque";
 
 export function appOrigin(req: NextRequest): string {
-  return env().APP_URL ?? req.nextUrl.origin;
+  return originFrom(req.headers);
 }
 
 function assertSameOrigin(req: NextRequest) {
@@ -60,6 +60,14 @@ export function organizerRoute<P extends Params = Params>(
     const organizer = await readSession(ctx.req.cookies.get(SESSION_COOKIE)?.value);
     if (!organizer) throw new AppError("UNAUTHENTICATED", "Inicia sesión para continuar.");
     return handler({ ...ctx, organizer });
+  });
+}
+
+/** Ruta de /admin: solo las cuentas de la empresa (OWNER_EMAILS). */
+export function ownerRoute<P extends Params = Params>(handler: (ctx: Ctx<P> & { organizer: Organizer }) => Promise<unknown>) {
+  return organizerRoute<P>(async (ctx) => {
+    if (!ctx.organizer.is_owner) throw new AppError("NOT_FOUND", "No disponible.");
+    return handler(ctx);
   });
 }
 

@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { getOwnedEvent } from "@/server/events";
 import { isAppError } from "@/server/errors";
 import { EventForm, type EventFormValues } from "@/components/event-form";
-import { Alert } from "@/components/ui";
+import { Alert, PageHeader } from "@/components/ui";
 import { centsToInput, nextWeeklyDate, toLimaParts } from "@/lib/format";
 
 export default async function NewEventPage({ searchParams }: { searchParams: Promise<{ desde?: string }> }) {
@@ -43,11 +42,8 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-5">
-      <Link href="/panel" className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden /> Eventos
-      </Link>
-      <h1 className="text-xl font-bold">{reused ? "Reutilizar evento" : "Nuevo evento"}</h1>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader back={{ href: "/panel", label: "Eventos" }} title={reused ? "Reutilizar evento" : "Nuevo evento"} />
       {reused && <Alert>Copiamos «{reused}» para la próxima semana. Revisa la fecha y listo.</Alert>}
       {!organizer.yape_phone && !organizer.plin_phone && (
         <Alert tone="warn">

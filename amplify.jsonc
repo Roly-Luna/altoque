@@ -2,7 +2,7 @@
 // - Rama de producción (main) → entorno "production".
 // - Cualquier otra rama con push (dev, qa) → entorno "preview", cada una con su propia base de datos.
 // - Las migraciones de migrations/*.sql se aplican en cada deploy, antes de publicar la web.
-// Ver docs/DEPLOY_AMPLIFY.md.
+// Ver «Ramas y despliegue» en README.md.
 {
   "name": "al-toque",
   "deploy": {
@@ -12,7 +12,19 @@
   },
   "backend": {
     // Plan Basic: máximo 1 BCU y 1 día de backup.
-    "database": { "maxBackendCapacityUnits": 1, "backupRetentionDays": 1 }
+    "database": { "maxBackendCapacityUnits": 1, "backupRetentionDays": 1 },
+    // Cuentas con correo y contraseña (Better Auth administrado por Amplify). Guarda el hash de la
+    // contraseña en esta misma base de datos y envía los correos de confirmación, en español.
+    // Google no va aquí: usa las variables GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET de la app.
+    "auth": {
+      "appName": "Al Toque",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true,
+        "minPasswordLength": 10,
+        "maxPasswordLength": 128
+      }
+    }
   },
   "env": {
     "production": {},

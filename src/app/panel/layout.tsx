@@ -1,47 +1,39 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Clock, Gift, Lock } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
-import { trialStatus } from "@/server/organizers";
-import { Logo } from "@/components/logo";
-import { LogoutButton } from "@/components/logout-button";
-import { PanelNav } from "@/components/panel-nav";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { planStatus } from "@/lib/plan-status";
+import { PanelShell } from "@/components/panel-shell";
+import { cn } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Panel", robots: { index: false } };
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const organizer = await requireOrganizer();
-  const trial = trialStatus(organizer.trial_ends_at);
-
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-20 border-b bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 px-4">
-          <div className="flex h-14 items-center">
-            <Logo href="/panel" />
-          </div>
-          <PanelNav />
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-      <div className={trial.expired ? "bg-bad-soft text-bad" : "bg-lime/25"}>
-        <p className="mx-auto max-w-3xl px-4 py-1.5 text-center text-xs font-medium">
-          {trial.expired
-            ? "Tu prueba gratuita terminó."
-            : `Prueba gratis: te ${trial.daysLeft === 1 ? "queda 1 día" : `quedan ${trial.daysLeft} días`}.`}{" "}
-          {!organizer.yape_phone && !organizer.plin_phone && (
-            <Link href="/panel/cobros" className="underline">
-              Registra tu Yape o Plin para empezar.
-            </Link>
-          )}
-        </p>
-      </div>
-      <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
-    </div>
+    <PanelShell organizer={organizer} menu="panel" banner={<PlanBanner plan={planStatus(organizer)} />}>
+      {children}
+    </PanelShell>
+  );
+}
+
+function PlanBanner({ plan }: { plan: ReturnType<typeof planStatus> }) {
+  const ending = plan.daysLeft <= 5;
+  const left = `${plan.daysLeft} ${plan.daysLeft === 1 ? "día" : "días"}`;
+  if (plan.kind === "owner" || plan.kind === "passes" || (plan.kind === "month" && !ending)) return null;
+  const view = {
+    trial: { icon: Gift, text: `Mes gratis: te ${plan.daysLeft === 1 ? "queda" : "quedan"} ${left}.`, link: "Ver planes", style: ending ? "bg-warn-soft text-warn" : "bg-primary-soft text-ok" },
+    month: { icon: Clock, text: `Tu plan vence en ${left}.`, link: "Renovar", style: "bg-warn-soft text-warn" },
+    none: { icon: Lock, text: "Tu mes gratis terminó. Tus eventos siguen activos.", link: "Elegir un plan", style: "bg-warn-soft text-warn" },
+  }[plan.kind];
+  return (
+    <p className={cn("flex flex-wrap items-center justify-center gap-x-2 px-4 py-2 text-center text-sm font-semibold", view.style)}>
+      <view.icon className="size-4" aria-hidden /> {view.text}
+      <Link href="/panel/plan" className="underline underline-offset-2">
+        {view.link}
+      </Link>
+    </p>
   );
 }

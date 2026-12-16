@@ -8,12 +8,12 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
   return (
     <div className="space-y-3">
       {finished && (
-        <p className="flex items-center gap-2 rounded-xl bg-lime px-4 py-3 font-semibold text-lime-fg">
+        <p className="flex items-center gap-2 animate-pop rounded-2xl bg-lime px-5 py-4 font-display text-xl font-extrabold text-lime-fg">
           <span aria-hidden>🏆</span> Campeón: {rows[0]!.team.name}
         </p>
       )}
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm tabular [&_td]:px-2 [&_td]:py-2 [&_td]:text-center [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium">
+      <div className="surface overflow-x-auto">
+        <table className="w-full text-sm tabular [&_td]:px-2 [&_td]:py-3 [&_td]:text-center [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium">
           <thead className="bg-muted text-xs text-muted-fg">
             <tr>
               <th scope="col">#</th>
@@ -40,7 +40,7 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
             {rows.map((r, i) => {
               const diff = r.goalsFor - r.goalsAgainst;
               return (
-                <tr key={r.team.id}>
+                <tr key={r.team.id} className={i === 0 && r.played > 0 ? "bg-primary-soft" : undefined}>
                   <td className="text-muted-fg">{i + 1}</td>
                   <th scope="row" className="text-left">
                     <span className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
                   <td>{r.goalsFor}</td>
                   <td>{r.goalsAgainst}</td>
                   <td>{diff > 0 ? `+${diff}` : diff}</td>
-                  <td className="font-bold">{r.points}</td>
+                  <td className="font-display text-base font-extrabold">{r.points}</td>
                 </tr>
               );
             })}

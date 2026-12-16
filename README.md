@@ -2,10 +2,10 @@
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
-- **Organizadores** entran con Google (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
+- **Organizadores** entran con Google o con correo y contraseña (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
 - **Jugadores** no crean cuenta: encuentran el evento en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
 - **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
-- **Prueba gratis de 1 mes** (`TRIAL_DAYS`). Aún no se cobra (`ENFORCE_TRIAL=false`).
+- **Primer mes gratis** (`TRIAL_DAYS`). Después, plan mensual o pase por evento o torneo, pagado por Yape o Plin a la empresa.
 
 ## Funciones
 
@@ -19,12 +19,31 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 | `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
+| `/panel/plan` | Plan del organizador: estado, precios, pago con captura e historial. |
+| `/admin` | **Solo la empresa:** aprobar pagos de planes, ver organizadores, y definir Yape, Plin, QR y precios. |
+| `/precios`, `/ayuda` | Precios públicos y preguntas frecuentes. |
 
 **Pago.** El número de operación y el monto se leen de la captura en el navegador y no se pueden editar. Si el monto no es igual a precio × cupos, el pago no se envía; el servidor lo vuelve a comprobar. Esa lectura ocurre en el dispositivo del jugador, así que no reemplaza la revisión: quien organiza confirma cada pago en su app.
+
+La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras por su tamaño, para no leer «S/ 310» como «51310». Si una cifra menor al total tiene más respaldo que el total, el pago no pasa.
 
 **Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
 
 **Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
+
+## Planes y cuenta de la empresa
+
+| Plan | Precio inicial | Incluye |
+|---|---|---|
+| Mensual | S/ 29 | Eventos y torneos ilimitados por un mes |
+| Pase por evento | S/ 6 | Crear 1 evento, no vence |
+| Pase por torneo | S/ 19 | Crear 1 torneo, no vence |
+
+1. Define `OWNER_EMAILS` con el correo de la empresa. Quien entre con ese correo ya confirmado ve `/admin`.
+2. En `/admin/ajustes` registra el Yape o Plin de la empresa y, si quieres, cambia los precios. **Mientras no haya un número registrado, no se cobra a nadie.**
+3. El organizador paga, sube su captura en `/panel/plan` y el pago aparece en `/admin`. Al aprobarlo, el plan se activa.
+
+Sin plan solo se bloquea **crear**: los eventos ya publicados siguen cobrando. Pagar antes del vencimiento suma días, no los pierde. Si se elimina un evento antes de jugarse, su pase se devuelve. No hay cobro automático ni verificación bancaria: la empresa confirma cada pago en su app.
 
 Stack: Next.js 16 (React 19, TypeScript) en la raíz y PostgreSQL 17, desplegado en **AWS Amplify** (Node.js 24). No hay Python ni servidor aparte: la API son las rutas `src/app/api/**`.
 
@@ -47,7 +66,9 @@ Docker es solo para local: `docker/`, `start.sh`, `stop.sh` y `.dockerignore` es
 ./stop.sh          # detiene (los datos se conservan); ./stop.sh --reset borra la BD local
 ```
 
-`start.sh` crea `.env` si no existe, levanta PostgreSQL 17 (puerto 5433), aplica migraciones y carga datos demo. En `/ingresar` aparece **«Entrar como demo»**, que solo funciona en localhost, así que puedes probar sin configurar Google.
+`start.sh` crea `.env` si no existe, levanta PostgreSQL 17 (puerto 5433), aplica migraciones y carga datos demo. En `/ingresar` aparecen **«Como demo»** (organizador) y **«Como empresa»** (`/admin`), que solo funcionan en localhost.
+
+Las cuentas con correo usan en local un emulador del servicio de Amplify (`tests/support/auth-emulator.mjs`). No envía correos reales: se leen en `http://localhost:3010/correos`.
 
 Sin Docker para la app (solo la BD):
 
@@ -81,29 +102,33 @@ Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → me
 ### Configurar Amplify (una sola vez)
 
 1. **Crear la app.** En `console.aws.amazon.com/amplifygen3` ve a *Deploy from GitHub*, elige este repo y la rama `main`, deja el directorio raíz en `./` y pulsa *Create and Deploy*. Amplify lee `amplify.jsonc`, que define el build `npx adapter-nextjs build` y la base de datos.
-2. **Crear el backend y la base de datos.** Con la CLI ([instalación](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)): `aws amplifygen3 deploy` desde `main`. Esto se hace solo la primera vez; después, cada push despliega y aplica `migrations/`.
+2. **Crear el backend y la base de datos.** Con la CLI ([instalación](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)): `aws amplifygen3 deploy --env production` desde `main` (sin `--env`, la CLI usa `preview`). Esto se hace solo la primera vez; después, cada push despliega y aplica `migrations/`.
 3. **Desplegar `dev` y `qa` en preview:**
    ```bash
    aws amplifygen3 env edit --env preview --git-branch dev --git-branch qa --deploy-on-push enable
    ```
 4. **Variables por entorno.** Repite con `--env preview` y la URL de preview:
    ```bash
-   aws amplifygen3 var set APP_URL https://<tu-dominio-prod> --env production
+   aws amplifygen3 var set OWNER_EMAILS <correo-de-la-empresa> --env production
    aws amplifygen3 var set AUTH_SECRET "$(openssl rand -hex 32)" --secret --env production
    aws amplifygen3 var set GOOGLE_CLIENT_ID <id> --env production
    aws amplifygen3 var set GOOGLE_CLIENT_SECRET <secreto> --secret --env production
    ```
+   `APP_URL` solo hace falta con dominio propio; si no, se usa la URL que asigna Amplify. **Un cambio de variables se aplica en el siguiente deploy.** Después abre `/api/health`: dice qué variable falta, sin mostrar valores.
+
    No definas `DATABASE_URL`, `ALLOW_DEV_LOGIN` ni `SEED_DEMO_DATA` en Amplify. La app se conecta a la base de datos de Amplify con su conector oficial, y el acceso demo queda desactivado.
 5. **Google OAuth.** En Google Cloud Console ve a *APIs y servicios → Credenciales → Crear ID de cliente OAuth (Aplicación web)*. Agrega como *URI de redireccionamiento autorizado*, por entorno:
    - `http://localhost:3000/api/auth/google/callback`
    - `https://<url-preview>/api/auth/google/callback`
    - `https://<url-produccion>/api/auth/google/callback`
 
+6. **Correo y contraseña.** No hay nada que configurar: el bloque `backend.auth` de `amplify.jsonc` lo activa en el deploy. Amplify envía los correos de confirmación y de cambio de contraseña, con un límite aproximado de 100 por día por cuenta.
+
 ### Costo (plan Basic de Amplify)
 
 Para no salir del plan gratuito:
 
-- Hay solo 6 tablas. La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
+- Hay solo 9 tablas propias (`event_finance_archive` viene de una versión anterior y no se usa). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
 - Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del evento (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
 - No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
 - Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
@@ -113,6 +138,8 @@ Para no salir del plan gratuito:
 ## Seguridad
 
 - **Sesión:** cookie `HttpOnly` firmada; no se usa LocalStorage. Se invalida subiendo `session_version`.
+- **Contraseñas:** las guarda el servicio de cuentas de Amplify (Better Auth) como hash en la base de datos de la app, nunca en claro. Mínimo 10 caracteres, con correo confirmado. Cambiarla cierra las sesiones abiertas.
+- **Empresa:** `/admin` y su API exigen que el correo de la sesión esté en `OWNER_EMAILS`.
 - **Propiedad de los datos:** `organizer_id` siempre sale de la sesión, nunca del navegador.
 - **CSRF:** las mutaciones exigen el header `x-altoque` y validan el origen.
 - **Páginas públicas:** no exponen correos, documentos completos ni capturas.
