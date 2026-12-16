@@ -18,6 +18,7 @@ export const POST = publicRoute<{ slug: string }>(async ({ req, params }) => {
       guests,
       method: form.get("method"),
       operationNumber: form.get("operationNumber"),
+      receiptAmountCents: form.get("receiptAmountCents"),
       acceptTerms: form.get("acceptTerms") === "true",
     },
     receipt,

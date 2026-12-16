@@ -19,7 +19,7 @@ const schema = z.object({
   TRIAL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   // Mientras no se cobre, la prueba vencida solo muestra un aviso.
   ENFORCE_TRIAL: bool,
-  RECEIPT_RETENTION_DAYS: z.coerce.number().int().min(7).max(365).default(30),
+  RECEIPT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
 });
 
 export type Env = z.infer<typeof schema>;

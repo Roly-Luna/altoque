@@ -44,6 +44,13 @@ describe("pagos sin cuenta", () => {
     await expect(pay(event.slug, { operationNumber: "555666" })).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
+  it("exige que el monto de la captura sea precio × cupos", async () => {
+    const { event } = await makeEvent();
+    await expect(pay(event.slug, { spots: 2, receiptAmountCents: 1500 })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    await expect(pay(event.slug, { receiptAmountCents: "" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect((await getPublicEvent(event.slug))!.taken).toBe(0);
+  });
+
   it("no hay reservas: un evento cerrado no recibe pagos", async () => {
     const { organizer, event } = await makeEvent();
     await changeEventStatus(organizer, event.id, { action: "close" });
@@ -85,10 +92,14 @@ describe("aislamiento y privacidad", () => {
   });
 
   it("borra capturas antiguas pero conserva el pago", async () => {
-    const { organizer, event } = await makeEvent();
+    const { event } = await makeEvent();
     const { code } = await pay(event.slug);
-    await query(`UPDATE events SET starts_at = now() - interval '60 days', ends_at = now() - interval '60 days' + interval '1 hour' WHERE id = $1`, [event.id]);
-    expect(await purgeOldReceipts(organizer.id)).toBe(1);
+    const endedAgo = (days: number) =>
+      query(`UPDATE events SET starts_at = now() - make_interval(days => $2, hours => 2), ends_at = now() - make_interval(days => $2, hours => 1) WHERE id = $1`, [event.id, days]);
+    await endedAgo(6);
+    expect(await purgeOldReceipts()).toBe(0);
+    await endedAgo(7);
+    expect(await purgeOldReceipts()).toBe(1);
     expect(await registration(code)).toMatchObject({ receipt: null, code });
   });
 });

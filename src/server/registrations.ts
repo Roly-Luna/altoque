@@ -5,7 +5,7 @@ import { randomCode } from "./ids";
 import { assertUuid, parse } from "./validate";
 import { env } from "./env";
 import { checkoutSchema, reviewSchema } from "@/lib/validators";
-import { guestNames } from "@/lib/format";
+import { formatMoney, guestNames } from "@/lib/format";
 
 // Pago de un participante SIN cuenta. No hay reservas: el cupo existe solo cuando se envía
 // el pago (captura + número de operación). La organizadora lo aprueba o rechaza; si lo
@@ -66,6 +66,12 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       if (data.spots > free) {
         throw new AppError("EVENT_FULL", `Solo quedan ${free} cupo(s). Reduce la cantidad.`, { spots: `Máximo ${free}` });
       }
+      const total = event.price_cents * data.spots;
+      if (data.receiptAmountCents !== total) {
+        throw new AppError("VALIDATION_ERROR", `Tu captura muestra ${formatMoney(data.receiptAmountCents)}, pero el total es ${formatMoney(total)}.`, {
+          receiptAmountCents: "El monto no coincide",
+        });
+      }
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
            (event_id, organizer_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents,
@@ -81,7 +87,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           data.docNumber,
           data.spots,
           guests,
-          event.price_cents * data.spots,
+          total,
           data.method,
           data.operationNumber,
           receipt.buffer,
@@ -119,12 +125,14 @@ export async function getPaymentByCode(code: string) {
     event_name: string;
     event_slug: string;
     venue: string;
+    field_label: string | null;
+    court_label: string | null;
     starts_at: Date;
     ends_at: Date;
   }>(
     `SELECT r.code, r.payer_name, r.doc_type, right(r.doc_number, 3) AS doc_last, r.spots, r.guest_names, r.amount_cents,
             r.method, r.operation_number, r.status, r.reject_reason, r.created_at,
-            e.name AS event_name, e.slug AS event_slug, e.venue, e.starts_at, e.ends_at
+            e.name AS event_name, e.slug AS event_slug, e.venue, e.field_label, e.court_label, e.starts_at, e.ends_at
        FROM registrations r JOIN events e ON e.id = r.event_id
       WHERE r.code = $1`,
     [code],
@@ -171,17 +179,17 @@ export async function getReceipt(organizerId: string, registrationId: string) {
 }
 
 /**
- * Borra las capturas de eventos que terminaron hace más de RECEIPT_RETENTION_DAYS días
- * (el registro del pago se conserva). Se ejecuta al abrir el panel: no requiere tareas programadas.
+ * Borra las capturas de eventos que terminaron hace más de RECEIPT_RETENTION_DAYS días, de todos los
+ * organizadores (el registro del pago se conserva). Corre al abrir cualquier panel: sin tareas programadas.
  */
-export async function purgeOldReceipts(organizerId: string) {
+export async function purgeOldReceipts() {
   const rows = await query<{ id: string }>(
     `UPDATE registrations r SET receipt = NULL, receipt_mime = NULL
        FROM events e
-      WHERE r.event_id = e.id AND r.organizer_id = $1 AND r.receipt IS NOT NULL
-        AND e.ends_at < now() - make_interval(days => $2)
+      WHERE r.event_id = e.id AND r.receipt IS NOT NULL
+        AND e.ends_at < now() - make_interval(days => $1)
       RETURNING r.id`,
-    [organizerId, env().RECEIPT_RETENTION_DAYS],
+    [env().RECEIPT_RETENTION_DAYS],
   );
   return rows.length;
 }

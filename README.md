@@ -2,10 +2,29 @@
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
-- **Organizadores** entran con Google (una cuenta por correo), crean o **reutilizan** eventos y validan los pagos.
-- **Jugadores** no crean cuenta: abren el link, ponen su nombre y documento, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura. El número de operación se lee solo de la imagen (OCR en el navegador) o se escribe a mano.
+- **Organizadores** entran con Google (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
+- **Jugadores** no crean cuenta: encuentran el evento en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
 - **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
 - **Prueba gratis de 1 mes** (`TRIAL_DAYS`). Aún no se cobra (`ENFORCE_TRIAL=false`).
+
+## Funciones
+
+| Dónde | Qué hace |
+|---|---|
+| `/eventos` | Explorador público: búsqueda y filtros por distrito, fecha y precio. Lista todos los eventos abiertos. |
+| `/e/<slug>` | Página del evento: campo y cancha, Google Maps, foto de la cancha y pago. |
+| `/p/<código>` | Estado del pago para el jugador. |
+| `/t/<slug>` | Torneo público: tabla de posiciones y partidos. |
+| `/panel` | Eventos: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
+| `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
+| `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
+| `/panel/cobros` | Números de Yape y Plin, titular y QR. |
+
+**Pago.** El número de operación y el monto se leen de la captura en el navegador y no se pueden editar. Si el monto no es igual a precio × cupos, el pago no se envía; el servidor lo vuelve a comprobar. Esa lectura ocurre en el dispositivo del jugador, así que no reemplaza la revisión: quien organiza confirma cada pago en su app.
+
+**Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
+
+**Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
 
 Stack: Next.js 16 (React 19, TypeScript) en la raíz y PostgreSQL 17, desplegado en **AWS Amplify** (Node.js 24). No hay Python ni servidor aparte: la API son las rutas `src/app/api/**`.
 
@@ -45,6 +64,8 @@ npm test                 # unitarias + integración (usa TEST_DATABASE_URL, una 
 npm run build:amplify    # mismo build que Amplify → .amplify/
 ```
 
+> **Si desaparecen `docker/`, `start.sh` o `stop.sh`:** pasa al cambiar a una rama que todavía los versiona (como `main` antes del merge) y volver. Recupéralos con `cp -R tmp/docker-respaldo/. .`. Deja de ocurrir cuando esta rama llegue a `dev`, `qa` y `main`.
+
 ## Ramas y despliegue
 
 | Rama | Amplify | Base de datos |
@@ -52,6 +73,8 @@ npm run build:amplify    # mismo build que Amplify → .amplify/
 | `feat/*` | — (solo local) | Docker |
 | `dev` (y `qa`) | entorno `preview` | propia de la rama |
 | `main` | entorno `production` | propia de producción |
+
+Cada deploy aplica los archivos nuevos de `migrations/`. No edites una migración ya desplegada: crea otra.
 
 Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → merge a `main` (producción).
 
@@ -80,11 +103,11 @@ Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → me
 
 Para no salir del plan gratuito:
 
-- Hay solo 3 tablas.
-- Las capturas se comprimen en el navegador a unos 100 KB y se borran 30 días después del evento. El registro del pago se conserva.
-- No hay tareas programadas: la limpieza corre al abrir el panel.
-- Las estadísticas se calculan al vuelo y no se guardan.
-- El QR se sirve con caché de CDN.
+- Hay solo 6 tablas. La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
+- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del evento (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
+- No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
+- Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
+- El QR, las fotos y los logos se sirven con caché de CDN.
 - La lectura de capturas (OCR) corre en el celular del jugador, no en el servidor.
 
 ## Seguridad

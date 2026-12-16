@@ -107,12 +107,6 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
-  @media (prefers-color-scheme: dark) {
-    input[type="date"]::-webkit-calendar-picker-indicator,
-    input[type="time"]::-webkit-calendar-picker-indicator {
-      filter: invert(1);
-    }
-  }
 }
 
 @layer utilities {

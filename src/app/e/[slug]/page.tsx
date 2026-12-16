@@ -5,7 +5,8 @@ import { getPublicEvent, isOpenForPayments } from "@/server/events";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Alert, Progress } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
-import { formatDay, formatMoney, formatTimeRange } from "@/lib/format";
+import { modalityLabel } from "@/lib/validators";
+import { formatCourt, formatDay, formatMoney, formatTimeRange, mapsLink } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
   const free = Math.max(event.capacity - event.taken, 0);
   const open = isOpenForPayments(event);
+  const court = formatCourt(event.field_label, event.court_label);
   const location = [event.venue, event.address, event.district].filter(Boolean).join(" · ");
 
   return (
@@ -41,14 +43,24 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <li className="flex items-center gap-2.5">
             <Clock className="size-4 text-muted-fg" aria-hidden />
             {formatTimeRange(event.starts_at, event.ends_at)}
+            {event.modality && ` · ${modalityLabel(event.modality)}`}
           </li>
           <li className="flex items-start gap-2.5">
             <MapPin className="mt-0.5 size-4 shrink-0 text-muted-fg" aria-hidden />
-            <a className="underline-offset-2 hover:underline" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`} target="_blank" rel="noreferrer">
+            <div>
               {location}
-            </a>
+              {court && <span className="block font-medium">{court}</span>}
+              <a className="text-sm font-medium text-primary underline underline-offset-2" href={mapsLink(event)} target="_blank" rel="noreferrer">
+                Ver en Google Maps
+              </a>
+            </div>
           </li>
         </ul>
+
+        {event.photo_v && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/foto/${event.id}?v=${event.photo_v}`} alt={`Vista de la cancha en ${event.venue}`} className="mt-5 max-h-72 w-full rounded-xl border object-cover" />
+        )}
 
         <div className="mt-5 flex items-end justify-between gap-4 rounded-xl border p-4">
           <div>

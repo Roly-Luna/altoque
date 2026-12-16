@@ -35,7 +35,7 @@ export default function TermsPage() {
         <ul>
           <li>Participantes: nombre, tipo y número de documento, nombres de invitados, medio de pago, número de operación y la captura del pago. Se usan solo para validar el pago y la lista del partido.</li>
           <li>Organizadores: nombre y correo de su cuenta de Google, y los números de Yape/Plin y QR que decidan publicar.</li>
-          <li>Las capturas de pago se eliminan automáticamente 30 días después del evento. El registro del pago se conserva como respaldo.</li>
+          <li>Las capturas de pago se eliminan 7 días después del evento. El registro del pago se conserva como respaldo.</li>
           <li>Solo quien organiza el evento puede ver los documentos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
           <li>No vendemos ni compartimos tus datos con terceros.</li>
         </ul>

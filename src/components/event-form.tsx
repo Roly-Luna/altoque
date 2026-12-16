@@ -1,53 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
-import { eventSchema, type EventInput } from "@/lib/validators";
-import { Alert, Button, Field, Input, Textarea } from "./ui";
+import { ImageUp, X } from "lucide-react";
+import { api, ApiError, issuesToFields } from "@/lib/api";
+import { compressToFit } from "@/lib/receipt-image";
+import { eventSchema, MODALITIES, modalityLabel } from "@/lib/validators";
+import { PlaceFields, type PlaceValues } from "./place-fields";
+import { Alert, Button, Field, Input, Select, Textarea } from "./ui";
+
+export interface EventFormValues extends PlaceValues {
+  name: string;
+  modality: string;
+  price: string;
+  capacity: string;
+  notes: string;
+}
 
 interface Props {
-  initial: EventInput;
+  initial: EventFormValues;
   /** Si existe, edita ese evento; si no, crea uno nuevo. */
   eventId?: string;
   /** Con pagos registrados el precio queda fijo. */
   priceLocked?: boolean;
+  /** Foto actual (al editar) o la del evento que se reutiliza. */
+  photoUrl?: string;
+  copyPhotoFrom?: string;
 }
 
-export function EventForm({ initial, eventId, priceLocked }: Props) {
+export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFrom }: Props) {
   const router = useRouter();
-  const [values, setValues] = useState<EventInput>(initial);
+  const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [keepPhoto, setKeepPhoto] = useState(!!photoUrl);
+  // Si el evento ya se creó pero falló la foto, reintentar lo actualiza en vez de duplicarlo.
+  const [savedId, setSavedId] = useState(eventId);
 
-  const set = (key: keyof EventInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setValues((v) => ({ ...v, [key]: e.target.value }));
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+  const shownPhoto = preview ?? (keepPhoto ? photoUrl : undefined);
+
+  const set = (key: keyof EventFormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { value } = e.target;
+    setValues((v) => ({ ...v, [key]: value }));
+  };
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
     const parsed = eventSchema.safeParse(values);
     if (!parsed.success) {
-      const next: Record<string, string> = {};
-      for (const issue of parsed.error.issues) next[issue.path.join(".")] ??= issue.message;
-      setErrors(next);
+      setErrors(issuesToFields(parsed.error.issues));
+      setFormError("Revisa los campos marcados.");
       return;
     }
     setErrors({});
     setSaving(true);
+    let id = savedId;
     try {
-      const saved = eventId
-        ? await api<{ id: string }>(`/api/panel/events/${eventId}`, { method: "PATCH", json: values })
-        : await api<{ id: string }>("/api/panel/events", { json: values });
-      router.push(`/panel/eventos/${saved.id}`);
+      const photo = file ? await compressToFit(file, 300_000) : null;
+      if (id) await api(`/api/panel/events/${id}`, { method: "PATCH", json: values });
+      else {
+        id = (await api<{ id: string }>("/api/panel/events", { json: { ...values, copyPhotoFrom: keepPhoto && !file ? copyPhotoFrom : undefined } })).id;
+        setSavedId(id);
+      }
+      if (photo) {
+        const form = new FormData();
+        form.set("file", photo, "cancha.jpg");
+        await api(`/api/panel/events/${id}/foto`, { form });
+      } else if (eventId && photoUrl && !keepPhoto) {
+        await api(`/api/panel/events/${id}/foto`, { method: "DELETE" });
+      }
+      router.push(`/panel/eventos/${id}`);
       router.refresh();
     } catch (error) {
       setSaving(false);
-      if (error instanceof ApiError) {
-        setErrors(error.fields);
-        setFormError(error.message);
-      } else setFormError("No se pudo guardar.");
+      if (error instanceof ApiError) setErrors(error.fields);
+      const reason = error instanceof Error ? error.message : "No se pudo guardar.";
+      setFormError(id && !savedId ? `El evento se creó, pero la foto no se subió: ${reason} Reintenta o quita la foto.` : reason);
     }
   }
 
@@ -56,43 +91,57 @@ export function EventForm({ initial, eventId, priceLocked }: Props) {
       <Field label="Nombre del evento" htmlFor="name" error={errors.name}>
         <Input id="name" placeholder="Pichanga martes noche" value={values.name} onChange={set("name")} />
       </Field>
-      <Field label="Cancha" htmlFor="venue" error={errors.venue}>
-        <Input id="venue" placeholder="Complejo La Bombonera" value={values.venue} onChange={set("venue")} />
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Dirección (opcional)" htmlFor="address" error={errors.address}>
-          <Input id="address" value={values.address ?? ""} onChange={set("address")} />
-        </Field>
-        <Field label="Distrito (opcional)" htmlFor="district" error={errors.district}>
-          <Input id="district" placeholder="Surco" value={values.district ?? ""} onChange={set("district")} />
-        </Field>
-      </div>
+      <PlaceFields values={values} errors={errors} set={set} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Field label="Fecha" htmlFor="date" error={errors.date} className="col-span-2 sm:col-span-1">
-          <Input id="date" type="date" value={values.date} onChange={set("date")} />
+        <Field label="Modalidad" htmlFor="modality" error={errors.modality} className="col-span-2 sm:col-span-1">
+          <Select id="modality" value={values.modality} onChange={set("modality")}>
+            <option value="">Sin especificar</option>
+            {MODALITIES.map((m) => (
+              <option key={m} value={m}>
+                {modalityLabel(m)}
+              </option>
+            ))}
+          </Select>
         </Field>
-        <Field label="Inicio" htmlFor="startTime" error={errors.startTime}>
-          <Input id="startTime" type="time" step={900} value={values.startTime} onChange={set("startTime")} />
-        </Field>
-        <Field label="Fin" htmlFor="endTime" error={errors.endTime}>
-          <Input id="endTime" type="time" step={900} value={values.endTime} onChange={set("endTime")} />
-        </Field>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          label="Precio por persona (S/)"
-          htmlFor="price"
-          error={errors.price}
-          hint={priceLocked ? "Ya hay pagos: el precio no se puede cambiar." : undefined}
-        >
+        <Field label="Precio (S/)" htmlFor="price" error={errors.price} hint={priceLocked ? "Ya hay pagos: no se puede cambiar." : "Por persona"}>
           <Input id="price" inputMode="decimal" placeholder="15" value={values.price} onChange={set("price")} disabled={priceLocked} />
         </Field>
         <Field label="Cupos" htmlFor="capacity" error={errors.capacity}>
-          <Input id="capacity" type="number" inputMode="numeric" min={2} max={200} value={String(values.capacity ?? "")} onChange={set("capacity")} />
+          <Input id="capacity" type="number" inputMode="numeric" min={2} max={200} value={values.capacity} onChange={set("capacity")} />
         </Field>
       </div>
+
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">
+          Foto de la cancha desde arriba <span className="font-normal text-muted-fg">(opcional, recomendada)</span>
+        </p>
+        {shownPhoto ? (
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={shownPhoto} alt="Foto de la cancha" className="max-h-64 w-full rounded-xl border object-cover" />
+            <button
+              type="button"
+              onClick={() => (setFile(null), setKeepPhoto(false))}
+              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-bg px-2 py-1 text-sm font-medium shadow"
+            >
+              <X className="size-4" aria-hidden /> Quitar
+            </button>
+          </div>
+        ) : (
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-border-strong p-4 text-sm hover:bg-muted">
+            <ImageUp className="size-6 text-muted-fg" aria-hidden />
+            <span>
+              <span className="block font-medium">Subir foto</span>
+              <span className="text-muted-fg">Ayuda a tus jugadores a ubicar la cancha.</span>
+            </span>
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+        )}
+        {errors.file && <p className="text-sm text-bad">{errors.file}</p>}
+      </div>
+
       <Field label="Indicaciones (opcional)" htmlFor="notes" error={errors.notes} hint="Ej. traer camiseta clara y oscura.">
-        <Textarea id="notes" rows={3} value={values.notes ?? ""} onChange={set("notes")} />
+        <Textarea id="notes" rows={3} value={values.notes} onChange={set("notes")} />
       </Field>
       {formError && <Alert tone="bad">{formError}</Alert>}
       <Button type="submit" size="lg" className="w-full" loading={saving}>

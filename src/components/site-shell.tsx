@@ -9,6 +9,9 @@ export function SiteHeader({ action }: { action?: ReactNode }) {
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
         <Logo />
         <div className="flex items-center gap-2">
+          <Link href="/eventos" className="px-2 text-sm font-medium text-muted-fg hover:text-fg">
+            Eventos
+          </Link>
           <ThemeToggle />
           {action}
         </div>

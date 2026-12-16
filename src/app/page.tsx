@@ -9,7 +9,7 @@ export const dynamic = "force-static";
 const STEPS = [
   { icon: CalendarPlus, title: "Crea tu pichanga", text: "Cancha, fecha, hora, precio y cupos. La semana siguiente la reutilizas con un clic." },
   { icon: Link2, title: "Comparte el link", text: "Por WhatsApp. Tus jugadores no necesitan crear cuenta." },
-  { icon: Smartphone, title: "Cobra por Yape o Plin", text: "Pagan por ellos y sus invitados, suben la captura y el número de operación se completa solo." },
+  { icon: Smartphone, title: "Cobra por Yape o Plin", text: "Pagan por ellos y sus invitados, suben la captura y el número de operación se lee solo." },
   { icon: ShieldCheck, title: "Valida y listo", text: "Revisas el pago en tu app y lo apruebas. Sin reservas: o pagan o no hay cupo." },
 ];
 
