@@ -38,6 +38,7 @@ export function payment(overrides: Record<string, unknown> = {}) {
     spots: 1,
     guests: [],
     method: "YAPE",
+    securityCode: "012",
     operationNumber: String(op++),
     receiptAmountCents: 1500 * Number(overrides.spots ?? 1),
     acceptTerms: true,

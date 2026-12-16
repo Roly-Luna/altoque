@@ -2,8 +2,8 @@
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
-- **Organizadores** entran con Google (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
-- **Jugadores** no crean cuenta: encuentran el evento en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
+- **Organizadores** entran con correo y contraseña o Google, crean o reutilizan partidos y torneos, validan pagos y ven sus finanzas.
+- **Jugadores** exploran sin cuenta en `/` o por WhatsApp. Al unirse inician sesión, vuelven al partido, indican cuántos juegan, pagan y suben la captura. La misma cuenta sirve para organizar.
 - **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
 - **Prueba gratis de 1 mes** (`TRIAL_DAYS`). Aún no se cobra (`ENFORCE_TRIAL=false`).
 
@@ -20,7 +20,7 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
 
-**Pago.** El número de operación y el monto se leen de la captura en el navegador y no se pueden editar. Si el monto no es igual a precio × cupos, el pago no se envía; el servidor lo vuelve a comprobar. Esa lectura ocurre en el dispositivo del jugador, así que no reemplaza la revisión: quien organiza confirma cada pago en su app.
+**Pago.** El servidor lee operación, monto y, para Yape, código de seguridad de tres dígitos. No acepta esos valores del formulario. Comprueba el monto y evita operaciones duplicadas por organizador y medio mientras se conserva la inscripción. El OCR no acredita el depósito: hay que cotejarlo en la app antes de aprobar. Los pagos nuevos están vinculados a la cuenta del jugador; los antiguos mantienen su enlace.
 
 **Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
 
@@ -37,23 +37,17 @@ migrations/      SQL que Amplify aplica en cada deploy
 amplify.jsonc    configuración de Amplify
 ```
 
-## Desarrollo local (Docker)
+## Desarrollo local
 
-Docker es solo para local: `docker/`, `start.sh`, `stop.sh` y `.dockerignore` están en `.gitignore` y no se suben.
-
-```bash
-./start.sh         # build de producción (como en Amplify) → http://localhost:3000
-./start.sh dev     # modo desarrollo con recarga en caliente
-./stop.sh          # detiene (los datos se conservan); ./stop.sh --reset borra la BD local
-```
-
-`start.sh` crea `.env` si no existe, levanta PostgreSQL 17 (puerto 5433), aplica migraciones y carga datos demo. En `/ingresar` aparece **«Entrar como demo»**, que solo funciona en localhost, así que puedes probar sin configurar Google.
-
-Sin Docker para la app (solo la BD):
+Usa Node 24 y PostgreSQL 17. Conserva tu `.env` o parte de `.env.example` si aún no existe.
+Configura `APP_URL=http://localhost:3000`, `AUTH_SECRET` aleatorio de al menos 32 caracteres y `DATABASE_URL` local.
+`TEST_DATABASE_URL` debe apuntar a otra base desechable: las pruebas recrean el esquema `public`.
 
 ```bash
-docker compose -f docker/docker-compose.yaml up -d db
-npm install && npm run db:migrate && npm run db:seed && npm run dev
+npm ci
+npm run db:migrate
+# Opcional en local: npm run db:seed y ALLOW_DEV_LOGIN=true
+npm run dev
 ```
 
 Verificación:
@@ -63,8 +57,6 @@ npm run lint && npm run typecheck
 npm test                 # unitarias + integración (usa TEST_DATABASE_URL, una BD separada)
 npm run build:amplify    # mismo build que Amplify → .amplify/
 ```
-
-> **Si desaparecen `docker/`, `start.sh` o `stop.sh`:** pasa al cambiar a una rama que todavía los versiona (como `main` antes del merge) y volver. Recupéralos con `cp -R tmp/docker-respaldo/. .`. Deja de ocurrir cuando esta rama llegue a `dev`, `qa` y `main`.
 
 ## Ramas y despliegue
 
@@ -78,7 +70,13 @@ Cada deploy aplica los archivos nuevos de `migrations/`. No edites una migració
 
 Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → merge a `main` (producción).
 
-### Configurar Amplify (una sola vez)
+### App existente en Amplify
+
+No vuelvas a crear la app. En Deployments confirma `dev` en preview y `main` en production con despliegue automático. En Environment variables configura por entorno y en runtime `AUTH_SECRET` (secreto distinto, estable, mínimo 32 caracteres) y `APP_URL` (origen HTTPS real, sin ruta). Google es opcional: solo se muestra con ambos valores. No uses el mismo `APP_URL` para ramas con URLs diferentes. El `.env` local no se sube. `APP_URL` no crea dominios: utiliza el asignado por AWS o uno propio verificado en Domains.
+
+Antes de publicar, respalda los datos: abrir `/panel` activa el archivo irreversible de partidos antiguos. Valida primero en `dev`: `/api/health` debe responder 200; ante 503 comprueba configuración, migraciones y conexión del backend en Logs. Prueba registro, enlace compartido, captura real, revisión desde otra cuenta, tabla y finanzas antes de promover a `main`. Repite allí las comprobaciones.
+
+### Configuración inicial de una app nueva
 
 1. **Crear la app.** En `console.aws.amazon.com/amplifygen3` ve a *Deploy from GitHub*, elige este repo y la rama `main`, deja el directorio raíz en `./` y pulsa *Create and Deploy*. Amplify lee `amplify.jsonc`, que define el build `npx adapter-nextjs build` y la base de datos.
 2. **Crear el backend y la base de datos.** Con la CLI ([instalación](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)): `aws amplifygen3 deploy` desde `main`. Esto se hace solo la primera vez; después, cada push despliega y aplica `migrations/`.
@@ -101,14 +99,12 @@ Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → me
 
 ### Costo (plan Basic de Amplify)
 
-Para no salir del plan gratuito:
+Según [AWS](https://aws.amazon.com/amplify/pricing/), Basic incluye 1 GB y 100 BCU-h por backend, 5 vCPU-h de hosting y dos entornos por app. Al agotar una cuota se pausa el recurso. Revisa consumo, especialmente CPU de OCR y almacenamiento; limitar a 1 BCU no limita las horas mensuales.
 
-- Hay solo 6 tablas. La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
-- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del evento (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
-- No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
+- Una tabla adicional guarda el resumen por partido. Al abrir `/panel` se archivan hasta 25 partidos propios finalizados hace al menos 168 horas sin pagos pendientes. Se eliminan inscripciones, documentos, capturas y detalles; permanecen importes, fechas, estado y conteos. Sin visitas o con pagos pendientes la limpieza se difiere. No se eliminan torneos.
 - Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
 - El QR, las fotos y los logos se sirven con caché de CDN.
-- La lectura de capturas (OCR) corre en el celular del jugador, no en el servidor.
+- El navegador comprime comprobantes a 350 KB como máximo. El servidor usa Tesseract con modelo español local sin API de pago.
 
 ## Seguridad
 

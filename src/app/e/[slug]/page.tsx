@@ -1,17 +1,21 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
 import { getPublicEvent, isOpenForPayments } from "@/server/events";
 import { CheckoutForm } from "@/components/checkout-form";
-import { Alert, Progress } from "@/components/ui";
+import { Alert, ButtonLink, Progress } from "@/components/ui";
+import { currentOrganizer } from "@/server/session";
+import { playerPayments } from "@/server/registrations";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { modalityLabel } from "@/lib/validators";
 import { formatCourt, formatDay, formatMoney, formatTimeRange, mapsLink } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+const loadEvent = cache(getPublicEvent);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const event = await getPublicEvent((await params).slug);
+  const event = await loadEvent((await params).slug);
   if (!event) return { title: "Evento no encontrado" };
   return {
     title: event.name,
@@ -20,8 +24,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
-  const event = await getPublicEvent((await params).slug);
+  const event = await loadEvent((await params).slug);
   if (!event) notFound();
+  const player = await currentOrganizer();
+  const payments = player ? await playerPayments(event.id, player.id) : [];
 
   const free = Math.max(event.capacity - event.taken, 0);
   const open = isOpenForPayments(event);
@@ -36,11 +42,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-balance">{event.name}</h1>
 
         <ul className="mt-5 space-y-2 text-[15px]">
-          <li className="flex items-center gap-2.5">
+          <li className="flex items-center gap-2.5 text-xl font-bold text-primary">
             <CalendarDays className="size-4 text-muted-fg" aria-hidden />
             {formatDay(event.starts_at)}
           </li>
-          <li className="flex items-center gap-2.5">
+          <li className="flex flex-wrap items-center gap-2.5 text-lg font-semibold">
             <Clock className="size-4 text-muted-fg" aria-hidden />
             {formatTimeRange(event.starts_at, event.ends_at)}
             {event.modality && ` · ${modalityLabel(event.modality)}`}
@@ -80,17 +86,28 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
         {event.notes && <p className="mt-4 whitespace-pre-line rounded-xl bg-muted p-4 text-sm">{event.notes}</p>}
 
-        <section className="mt-10" aria-label="Pagar mi cupo">
+        <section className="mt-6 space-y-4" aria-label="Pagar mi cupo">
+          {payments.map(({ code, status }) => (
+            <ButtonLink key={code} href={`/p/${code}`} className="w-full" variant="outline">
+              {{ APPROVED: "Cupo confirmado", REJECTED: "Pago rechazado", PENDING: "Pago en revisión" }[status]} · Ver detalle
+            </ButtonLink>
+          ))}
           {event.status === "CANCELED" ? (
             <Alert tone="bad">Este evento fue cancelado.</Alert>
-          ) : !open ? (
+          ) : payments.some((p) => p.status !== "REJECTED") ? null : !open ? (
             <Alert>Este evento ya no recibe pagos.</Alert>
           ) : free === 0 ? (
             <Alert tone="warn">Ya no quedan cupos. Pregúntale a quien organiza si abre más.</Alert>
           ) : !event.yape_phone && !event.plin_phone ? (
             <Alert tone="warn">Quien organiza todavía no configuró sus datos de cobro.</Alert>
+          ) : !player ? (
+            <>
+              <ButtonLink href={`/ingresar?next=/e/${event.slug}`} size="lg" className="w-full">Unirme al partido</ButtonLink>
+              <p className="text-center text-sm text-muted-fg">Inicia sesión o crea tu cuenta para pagar. Quien organiza confirma tu cupo.</p>
+            </>
           ) : (
             <CheckoutForm
+              playerName={player.name}
               slug={event.slug}
               priceCents={event.price_cents}
               free={free}

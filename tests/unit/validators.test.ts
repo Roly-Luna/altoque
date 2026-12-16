@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { checkoutSchema, eventSchema, googleMapsUrl, profileSchema, reviewSchema } from "@/lib/validators";
 
-const base = { fullName: "Carlos Ramírez", docType: "DNI", docNumber: "71234567", spots: 1, guests: [], method: "YAPE", operationNumber: "01234567", receiptAmountCents: 1500, acceptTerms: true };
+const base = { fullName: "Carlos Ramírez", docType: "DNI", docNumber: "71234567", spots: 1, guests: [], method: "YAPE", securityCode: "012", operationNumber: "01234567", receiptAmountCents: 1500, acceptTerms: true };
 
 describe("checkoutSchema", () => {
   it("acepta un pago válido", () => {
     expect(checkoutSchema.safeParse(base).success).toBe(true);
+    expect(checkoutSchema.safeParse({ ...base, securityCode: null }).success).toBe(false);
+    expect(checkoutSchema.safeParse({ ...base, method: "PLIN", securityCode: null }).success).toBe(true);
   });
   it("valida el documento según su tipo", () => {
     expect(checkoutSchema.safeParse({ ...base, docNumber: "1234" }).success).toBe(false);

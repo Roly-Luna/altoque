@@ -21,6 +21,7 @@ export default defineConfig([
     "node_modules/**",
     ".next/**",
     ".amplify/**",
+    ".github/modernize/.runtime/**",
     "next-env.d.ts",
     "coverage/**",
     "tmp/**",

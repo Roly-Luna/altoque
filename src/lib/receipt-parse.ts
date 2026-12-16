@@ -13,6 +13,11 @@ const LABELS = [
   /operaci[oó0]n/i,
 ];
 
+export function extractSecurityCode(text: string): string | null {
+  const match = /c[oó]d(?:igo|\.)?\s*(?:de\s*)?seguridad\s*[:#-]?\s*(\d\s*\d\s*\d)[ \t]*(?:\r?\n|$)/i.exec(text);
+  return match?.[1]?.replace(/\s/g, "") ?? null;
+}
+
 const DIGIT_FIXES: Record<string, string> = { O: "0", o: "0", D: "0", Q: "0", l: "1", I: "1", i: "1", "|": "1", S: "5", s: "5", B: "8", Z: "2", z: "2" };
 
 function normalizeCandidate(raw: string): string {

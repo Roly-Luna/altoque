@@ -2,13 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { exchangeCode, OAUTH_COOKIE, type OAuthState } from "@/server/google";
 import { appOrigin } from "@/server/http";
 import { signInWithGoogle } from "@/server/organizers";
-import { cookieOptions, createSessionToken, decodeSigned, SESSION_COOKIE } from "@/server/session";
+import { cookieOptions, createSessionToken, decodeSigned, returnPath, SESSION_COOKIE } from "@/server/session";
 import { isAppError } from "@/server/errors";
 
 export async function GET(req: NextRequest) {
   const origin = appOrigin(req);
   const fail = (reason: string) => {
-    const res = NextResponse.redirect(new URL(`/ingresar?error=${encodeURIComponent(reason)}`, origin));
+    const res = NextResponse.redirect(new URL(`/ingresar?error=${encodeURIComponent(reason)}&next=${encodeURIComponent(returnPath(state?.next))}`, origin));
     res.cookies.delete(OAUTH_COOKIE);
     return res;
   };
@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
     const profile = await exchangeCode(code, state, origin);
     const organizer = await signInWithGoogle(profile);
     const session = createSessionToken(organizer.id, organizer.session_version);
-    const res = NextResponse.redirect(new URL(organizer.created ? "/panel/cobros?bienvenida=1" : "/panel", origin));
+    const next = returnPath(state.next);
+    const res = NextResponse.redirect(new URL(organizer.created && next === "/panel" ? "/panel/cobros?bienvenida=1" : next, origin));
     res.cookies.delete(OAUTH_COOKIE);
     res.cookies.set(SESSION_COOKIE, session.token, cookieOptions(session.maxAge, origin));
     return res;

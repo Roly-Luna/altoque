@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, ImageUp, Loader2, Lock, Minus, Plus, ScanText, Undo2 } from "lucide-react";
+import { Check, Copy, ImageUp, Lock, Minus, Plus, Undo2 } from "lucide-react";
 import { Alert, Button, Field, Input, Select, cn } from "./ui";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, formatPhone } from "@/lib/format";
-import { checkoutSchema, DOC_LABELS, DOC_TYPES, MAX_SPOTS, type PaymentMethod } from "@/lib/validators";
-import { compressImage, scanReceipt } from "@/lib/receipt-image";
+import { participantSchema, DOC_LABELS, DOC_TYPES, MAX_SPOTS, type PaymentMethod } from "@/lib/validators";
+import { compressToFit } from "@/lib/receipt-image";
 
 interface Props {
+  playerName: string;
   slug: string;
   priceCents: number;
   free: number;
@@ -22,31 +23,23 @@ interface Props {
 
 type Errors = Record<string, string>;
 
-export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, yapePhone, plinPhone, hasQr }: Props) {
+export function CheckoutForm({ playerName, slug, priceCents, free, holderName, organizerId, yapePhone, plinPhone, hasQr }: Props) {
   const router = useRouter();
   const maxSpots = Math.min(MAX_SPOTS, free);
-  const [fullName, setFullName] = useState("");
+  const [fullName, setFullName] = useState(playerName);
   const [docType, setDocType] = useState<(typeof DOC_TYPES)[number]>("DNI");
   const [docNumber, setDocNumber] = useState("");
   const [spots, setSpots] = useState(1);
   const [guests, setGuests] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod>(yapePhone ? "YAPE" : "PLIN");
-  const [operationNumber, setOperationNumber] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [scan, setScan] = useState<{ state: "idle" | "reading" | "done" | "failed"; pct: number; amountCents: number | null }>({
-    state: "idle",
-    pct: 0,
-    amountCents: null,
-  });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [copied, setCopied] = useState(false);
-  const scanId = useRef(0);
 
   const total = priceCents * spots;
-  const amountMismatch = scan.amountCents !== null && scan.amountCents !== total;
   const phone = method === "YAPE" ? yapePhone : plinPhone;
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
@@ -60,23 +53,11 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
     setGuests((g) => g.slice(0, value - 1));
   }
 
-  async function onFile(selected: File | null) {
+  function onFile(selected: File | null) {
     if (!selected) return;
     setFile(selected);
     setFormError(null);
     setErrors((e) => ({ ...e, file: "" }));
-    const id = ++scanId.current;
-    setOperationNumber("");
-    setScan({ state: "reading", pct: 0, amountCents: null });
-    try {
-      const result = await scanReceipt(selected, (pct) => id === scanId.current && setScan((s) => ({ ...s, pct })));
-      if (id !== scanId.current) return;
-      setOperationNumber(result.operationNumber ?? "");
-      setErrors((e) => ({ ...e, operationNumber: "", receiptAmountCents: "" }));
-      setScan({ state: "done", pct: 100, amountCents: result.amountCents });
-    } catch {
-      if (id === scanId.current) setScan({ state: "failed", pct: 0, amountCents: null });
-    }
   }
 
   async function copyPhone() {
@@ -93,28 +74,21 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const values = { fullName, docType, docNumber, spots, guests, method, operationNumber, receiptAmountCents: scan.amountCents ?? 0, acceptTerms };
-    const parsed = checkoutSchema.safeParse(values);
+    const parsed = participantSchema.safeParse({ fullName, docType, docNumber, spots, guests, method, acceptTerms });
     const next: Errors = {};
     if (!parsed.success) for (const issue of parsed.error.issues) next[issue.path.join(".")] ??= issue.message;
     if (!file) {
       next.file = "Sube la captura de tu pago";
-      delete next.operationNumber;
-      delete next.receiptAmountCents;
     }
     setErrors(next);
     if (Object.keys(next).length > 0) {
       setFormError("Revisa los campos marcados.");
       return;
     }
-    if (amountMismatch) {
-      setFormError("El monto de tu captura no coincide con el total.");
-      return;
-    }
 
     setSending(true);
     try {
-      const receipt = await compressImage(file!);
+      const receipt = await compressToFit(file!, 350_000, 1800);
       const form = new FormData();
       form.set("fullName", fullName);
       form.set("docType", docType);
@@ -123,8 +97,6 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
       for (const g of guests.slice(0, spots - 1)) form.append("guests", g);
       for (let i = guests.length; i < spots - 1; i++) form.append("guests", "");
       form.set("method", method);
-      form.set("operationNumber", operationNumber);
-      form.set("receiptAmountCents", String(scan.amountCents));
       form.set("acceptTerms", String(acceptTerms));
       form.set("receipt", receipt, "captura.jpg");
       const { code } = await api<{ code: string }>(`/api/e/${slug}/pagos`, { form });
@@ -135,7 +107,7 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
         setErrors(error.fields);
         setFormError(error.message);
       } else {
-        setFormError("No se pudo enviar. Inténtalo de nuevo.");
+        setFormError("No pudimos procesar esta imagen. Prueba con una captura JPG o PNG.");
       }
     }
   }
@@ -284,58 +256,12 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
           )}
           <span className="min-w-0 text-sm">
             <span className="block font-medium">{file ? "Cambiar captura" : "Elegir captura del pago"}</span>
-            <span className="text-muted-fg">Leemos el número de operación y el monto automáticamente.</span>
+            <span className="text-muted-fg">Incluye {method === "YAPE" && "el código de seguridad de 3 dígitos, "}el número de operación y el monto. Los leeremos al enviar.</span>
           </span>
           <input id="receipt" type="file" accept="image/*" className="sr-only" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
         </label>
         {errors.file && <p className="text-sm text-bad">{errors.file}</p>}
 
-        {scan.state === "reading" && (
-          <p className="flex items-center gap-2 text-sm text-muted-fg" aria-live="polite">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> Leyendo la captura… {scan.pct > 0 && `${scan.pct}%`}
-          </p>
-        )}
-        {scan.state === "failed" && (
-          <Alert tone="bad">
-            No pudimos abrir el lector de capturas. Revisa tu internet y{" "}
-            <button type="button" className="font-semibold underline" onClick={() => onFile(file)}>
-              vuelve a intentarlo
-            </button>
-            .
-          </Alert>
-        )}
-        {scan.state === "done" && (!operationNumber || scan.amountCents === null) && (
-          <Alert tone="warn">
-            No pudimos leer {[!operationNumber && "el número de operación", scan.amountCents === null && "el monto"].filter(Boolean).join(" ni ")}. Sube la captura
-            original y completa de tu Yape o Plin, sin recortes ni fotos a la pantalla.
-          </Alert>
-        )}
-        {amountMismatch && (
-          <Alert tone="bad">
-            Tu captura muestra {formatMoney(scan.amountCents!)}, pero el total es {formatMoney(total)}. Revisa la cantidad de jugadores o sube la captura correcta.
-          </Alert>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="N.º de operación" htmlFor="operationNumber" error={errors.operationNumber}>
-            <Input id="operationNumber" readOnly placeholder="Automático" value={operationNumber} className="bg-muted font-mono" aria-invalid={!!errors.operationNumber} />
-          </Field>
-          <Field label="Monto pagado" htmlFor="receiptAmount" error={errors.receiptAmountCents}>
-            <Input
-              id="receiptAmount"
-              readOnly
-              placeholder="Automático"
-              value={scan.amountCents === null ? "" : formatMoney(scan.amountCents)}
-              className="bg-muted tabular"
-              aria-invalid={amountMismatch || !!errors.receiptAmountCents}
-            />
-          </Field>
-        </div>
-        {scan.state === "done" && operationNumber && scan.amountCents === total && (
-          <p className="flex items-center gap-2 text-sm text-ok" aria-live="polite">
-            <ScanText className="size-4" aria-hidden /> Datos leídos de tu captura. El monto coincide.
-          </p>
-        )}
       </fieldset>
 
       {/* Condiciones y envío */}
@@ -364,8 +290,8 @@ export function CheckoutForm({ slug, priceCents, free, holderName, organizerId, 
 
       {formError && <Alert tone="bad">{formError}</Alert>}
 
-      <Button type="submit" size="lg" className="w-full" loading={sending} disabled={scan.state === "reading"}>
-        Pagar {formatMoney(total)}
+      <Button type="submit" size="lg" className="w-full" loading={sending}>
+        {sending ? "Leyendo la captura…" : `Enviar comprobante · ${formatMoney(total)}`}
       </Button>
     </form>
   );

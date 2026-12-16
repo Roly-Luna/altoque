@@ -119,6 +119,28 @@ dialog::backdrop {
   background: var(--overlay);
 }
 
+.catalog-pitch {
+  background:
+    repeating-linear-gradient(110deg, transparent 0 65px, rgb(255 255 255 / 3%) 65px 130px),
+    linear-gradient(110deg, #062f23, #08633e);
+}
+
+.catalog-pitch :focus-visible {
+  outline-color: white;
+}
+
+#catalog-search :is(input, select) {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 400;
+  border-color: var(--muted-fg);
+}
+
+#catalog-search :is(input, select):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

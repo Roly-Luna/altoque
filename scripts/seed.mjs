@@ -36,8 +36,8 @@ try {
         )
       ).rows[0].id;
 
-    const e1 = await insertEvent("pichanga-martes-demo1", "Pichanga martes noche", 1, 1500, 14);
-    await insertEvent("pichanga-jueves-demo2", "Pichanga jueves", 3, 1200, 12);
+    const e1 = await insertEvent("pichanga-martes-demo1", "Pichanga de noche", 1, 1500, 14);
+    await insertEvent("pichanga-jueves-demo2", "Fútbol 7 en Surco", 3, 1200, 12);
     const past = await insertEvent("pichanga-pasada-demo3", "Pichanga martes noche", -6, 1500, 14);
 
     const pay = (eventId, code, name, spots, guests, method, op, status) =>

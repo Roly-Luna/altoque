@@ -20,6 +20,7 @@ export interface RegistrationItem {
   amount_cents: number;
   method: "YAPE" | "PLIN";
   operation_number: string;
+  security_code: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
@@ -144,6 +145,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
                 </span>
                 <span>
                   Op. <strong className="font-mono">{r.operation_number}</strong>
+                  {r.security_code && <> · Código <strong className="font-mono text-base">{r.security_code}</strong></>}
                 </span>
                 {r.has_receipt && (
                   <button onClick={() => setReceiptFor(r)} className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline">
@@ -170,6 +172,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
       {receiptFor && (
         <Dialog onClose={() => setReceiptFor(null)} title={`Captura de ${receiptFor.payer_name}`}>
           <p className="text-sm">
+            {receiptFor.security_code && <>Compara el código <strong>{receiptFor.security_code}</strong>. </>}
             Busca en tu {receiptFor.method === "YAPE" ? "Yape" : "Plin"} la operación <strong className="font-mono">{receiptFor.operation_number}</strong> por{" "}
             <strong>{formatMoney(receiptFor.amount_cents)}</strong>.
           </p>

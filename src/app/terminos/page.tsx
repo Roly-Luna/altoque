@@ -33,9 +33,9 @@ export default function TermsPage() {
 
         <h2>3. Datos que guardamos y para qué</h2>
         <ul>
-          <li>Participantes: nombre, tipo y número de documento, nombres de invitados, medio de pago, número de operación y la captura del pago. Se usan solo para validar el pago y la lista del partido.</li>
-          <li>Organizadores: nombre y correo de su cuenta de Google, y los números de Yape/Plin y QR que decidan publicar.</li>
-          <li>Las capturas de pago se eliminan 7 días después del evento. El registro del pago se conserva como respaldo.</li>
+          <li>Cuenta: nombre y correo. Quien organiza puede publicar números de Yape/Plin y QR.</li>
+          <li>Participantes: documento, nombres de invitados, medio de pago y captura. El servidor lee el monto, la operación y, para Yape, el código de seguridad del comprobante.</li>
+          <li>Desde los 7 días del final, al abrir el panel se eliminan por lotes partidos e inscripciones, excepto si hay pagos pendientes. Se conserva un resumen financiero sin datos de jugadores. No se borran cuentas ni torneos.</li>
           <li>Solo quien organiza el evento puede ver los documentos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
           <li>No vendemos ni compartimos tus datos con terceros.</li>
         </ul>
@@ -48,7 +48,7 @@ export default function TermsPage() {
 
         <h2>5. Organizadores</h2>
         <p>
-          La cuenta se crea con Google y es personal. Los nuevos organizadores tienen 1 mes de prueba gratuita. Quien organiza es
+          La cuenta se crea con correo y contraseña o Google y es personal. Quien organiza es
           responsable de la realización del evento y de la atención a sus participantes.
         </p>
 
