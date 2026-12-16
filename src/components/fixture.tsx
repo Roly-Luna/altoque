@@ -12,7 +12,7 @@ import { Alert, Button, cn } from "./ui";
 export function Fixture({ matches, teams, times, showLegs, editable }: { matches: MatchRow[]; teams: TeamRow[]; times: string[]; showLegs: boolean; editable?: boolean }) {
   const byId = new Map(teams.map((t) => [t.id, t]));
   return (
-    <ol className="divide-y overflow-hidden rounded-xl border">
+    <ol className="surface divide-y overflow-hidden">
       {matches.map((m, i) => (
         // La key incluye el resultado: al guardar, los inputs toman el valor del servidor.
         <MatchItem
@@ -61,14 +61,14 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
         aria-label={`Goles de ${team.name}`}
         value={goals[side]}
         onChange={(e) => setGoals((g) => ({ ...g, [side]: e.target.value.replace(/\D/g, "") }))}
-        className="size-10 rounded-lg border border-border-strong bg-bg text-center text-lg font-bold tabular"
+        className="size-11 rounded-xl border border-border-strong bg-card text-center text-lg font-bold tabular"
       />
     ) : (
-      <span className="w-6 text-center text-lg font-bold tabular">{match[`${side}_goals`] ?? "–"}</span>
+      <span className="font-display w-7 text-center text-xl font-bold tabular">{match[`${side}_goals`] ?? "–"}</span>
     );
 
   return (
-    <li className="px-3 py-3">
+    <li className="px-4 py-4">
       <div className="mb-1.5 flex items-center justify-between text-xs text-muted-fg">
         <span className="tabular">{label}</span>
         {editable && !dirty && (
@@ -83,7 +83,7 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
         )}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
-        <span className={cn("flex min-w-0 items-center justify-end gap-2 text-right", played && match.home_goals! > match.away_goals! && "font-semibold")}>
+        <span className={cn("flex min-w-0 items-center justify-end gap-2 text-right", played && match.home_goals! > match.away_goals! && "font-bold")}>
           <span className="truncate">{home.name}</span>
           <TeamBadge team={home} />
         </span>
@@ -92,7 +92,7 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
           <span className="text-muted-fg">:</span>
           {score("away", away)}
         </span>
-        <span className={cn("flex min-w-0 items-center gap-2", played && match.away_goals! > match.home_goals! && "font-semibold")}>
+        <span className={cn("flex min-w-0 items-center gap-2", played && match.away_goals! > match.home_goals! && "font-bold")}>
           <TeamBadge team={away} />
           <span className="truncate">{away.name}</span>
         </span>

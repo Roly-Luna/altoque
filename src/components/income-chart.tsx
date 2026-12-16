@@ -14,9 +14,9 @@ export function IncomeChart({ days }: { days: { date: string; cents: number }[] 
   const dense = days.length > 7;
 
   return (
-    <figure className="rounded-xl border p-4">
+    <figure className="surface p-5">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="font-semibold">Cobrado por día</span>
+        <span className="font-display text-base font-bold">Cobrado por día</span>
         <span className="text-muted-fg" aria-live="polite">
           {active === null && "Mejor día: "}
           {label(shown.date)} · <strong className="tabular text-fg">{formatMoney(shown.cents)}</strong>
@@ -34,7 +34,7 @@ export function IncomeChart({ days }: { days: { date: string; cents: number }[] 
             onClick={() => setActive(i)}
             className={cn("flex h-full min-w-0 flex-1 items-end justify-center px-px", active === i && "bg-muted")}
           >
-            {d.cents > 0 && <span className="w-full max-w-6 rounded-t bg-primary" style={{ height: `${Math.max((d.cents / max) * 100, 2)}%` }} />}
+            {d.cents > 0 && <span className="w-full max-w-6 origin-bottom animate-grow-y rounded-t bg-primary" style={{ height: `${Math.max((d.cents / max) * 100, 2)}%` }} />}
           </button>
         ))}
       </div>

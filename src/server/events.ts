@@ -3,7 +3,7 @@ import { query, queryOne, transaction } from "./db";
 import { AppError, invalidState, notFound } from "./errors";
 import { eventSlug } from "./ids";
 import { assertUuid, parse } from "./validate";
-import { trialStatus } from "./organizers";
+import { requirePass, refundPass } from "./plans";
 import type { Organizer } from "./session";
 import { eventSchema, eventStatusSchema, publicFiltersSchema } from "@/lib/validators";
 import { addDays, limaDateTime, parseMoneyToCents, toLimaParts, toTimes } from "@/lib/format";
@@ -51,13 +51,6 @@ function assertCanCreate(organizer: Organizer) {
   if (!organizer.yape_phone && !organizer.plin_phone) {
     throw new AppError("INVALID_STATE", "Primero registra tu número de Yape o Plin en «Cobros», para que los participantes puedan pagarte.");
   }
-  assertActivePlan(organizer);
-}
-
-export function assertActivePlan(organizer: Organizer) {
-  if (trialStatus(organizer.trial_ends_at).blocked) {
-    throw new AppError("FORBIDDEN", "Tu prueba gratuita terminó. Escríbenos para activar tu plan.");
-  }
 }
 
 /** copyPhotoFrom: al reutilizar un evento propio, copia su foto dentro de la BD (sin volver a subirla). */
@@ -68,10 +61,12 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
   if (startsAt <= new Date()) throw new AppError("VALIDATION_ERROR", "La fecha y hora deben ser futuras.", { date: "Elige una fecha futura" });
   const source = typeof copyPhotoFrom === "string" ? copyPhotoFrom : null;
   if (source) assertUuid(source, "El evento de origen");
-  return (await queryOne<EventRow>(
+  return transaction(async (client) => {
+    const usedCredit = await requirePass(client, organizer, "EVENT");
+    const { rows } = await client.query<EventRow>(
     `INSERT INTO events AS e (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes,
-                              maps_url, field_label, court_label, modality, photo, photo_mime)
-     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, src.photo, src.photo_mime
+                              maps_url, field_label, court_label, modality, used_credit, photo, photo_mime)
+     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$17, src.photo, src.photo_mime
        FROM (SELECT 1) one LEFT JOIN events src ON src.id = $16::uuid AND src.organizer_id = $1
      RETURNING ${COLUMNS}`,
     [
@@ -91,12 +86,16 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
       data.courtLabel,
       data.modality,
       source,
+      usedCredit,
     ],
-  ))!;
+    );
+    return rows[0]!;
+  });
 }
 
 export async function updateEvent(organizer: Organizer, eventId: string, input: unknown) {
   const event = await getOwnedEvent(organizer.id, eventId);
+  if (event.ends_at <= new Date()) throw invalidState("El evento ya terminó. Usa «Reutilizar» para crear uno nuevo.");
   const data = parse(eventSchema, input);
   const { startsAt, endsAt } = toTimes(data.date, data.startTime, data.endTime);
   const priceCents = parseMoneyToCents(data.price);
@@ -144,7 +143,8 @@ export async function deleteEvent(organizerId: string, eventId: string) {
     await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
     const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 LIMIT 1`, [eventId]);
     if (paid.rowCount) throw invalidState("Este evento ya tiene pagos: no se puede eliminar, solo cancelar.");
-    await client.query(`DELETE FROM events WHERE id = $1`, [eventId]);
+    const { rows } = await client.query<{ refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING used_credit AND starts_at > now() AS refund`, [eventId]);
+    if (rows[0]?.refund) await refundPass(client, organizerId, "EVENT");
   });
 }
 
@@ -232,7 +232,7 @@ export interface PublicEvent {
   holder_name: string | null;
   yape_phone: string | null;
   plin_phone: string | null;
-  has_qr: boolean;
+  qr_v: number | null;
 }
 
 /** Datos públicos del evento: sin correos, documentos ni comprobantes. */
@@ -243,7 +243,7 @@ export async function getPublicEvent(slug: string): Promise<PublicEvent | null> 
             e.field_label, e.court_label, e.modality, octet_length(e.photo) AS photo_v, e.starts_at, e.ends_at,
             e.price_cents, e.capacity, e.notes, e.status,
             COALESCE((SELECT SUM(spots) FROM registrations r WHERE r.event_id = e.id AND r.status IN ('PENDING','APPROVED')),0)::int AS taken,
-            o.name AS organizer_name, o.holder_name, o.yape_phone, o.plin_phone, (o.qr_image IS NOT NULL) AS has_qr
+            o.name AS organizer_name, o.holder_name, o.yape_phone, o.plin_phone, octet_length(o.qr_image) AS qr_v
        FROM events e JOIN organizers o ON o.id = e.organizer_id
       WHERE e.slug = $1`,
     [slug],

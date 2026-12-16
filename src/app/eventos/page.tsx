@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { CalendarSearch, Search } from "lucide-react";
 import { listPublicEvents } from "@/server/events";
 import { EventRow } from "@/components/event-row";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
-import { Button, buttonClasses, Input, Select } from "@/components/ui";
+import { Button, ButtonLink, EmptyState, Input, Select } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Explorar eventos", description: "Pichangas abiertas en Lima: elige, paga con Yape o Plin y juega." };
 
@@ -17,14 +17,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Explorar eventos</h1>
-          <p className="mt-1 text-muted-fg">Pichangas abiertas para jugar. Paga tu cupo sin crear cuenta.</p>
+          <h1 className="text-4xl font-extrabold">¿Dónde juegas hoy?</h1>
+          <p className="mt-1 text-lg text-muted-fg">Elige una pichanga y paga tu cupo. Sin crear cuenta.</p>
         </div>
 
         {/* Formulario GET: los filtros quedan en la URL y funcionan sin JavaScript. */}
-        <form key={JSON.stringify(params)} action="/eventos" role="search" aria-label="Filtrar eventos" className="grid grid-cols-2 gap-2 sm:grid-cols-[1.6fr_1.3fr_1.2fr_1.1fr_auto]">
+        <form key={JSON.stringify(params)} action="/eventos" role="search" aria-label="Filtrar eventos" className="surface grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1.6fr_1.3fr_1.2fr_1.1fr_auto]">
           <div className="relative col-span-2 sm:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-fg" aria-hidden />
             <Input name="q" defaultValue={value("q")} placeholder="Nombre, local…" maxLength={60} className="pl-9" aria-label="Buscar por nombre, local o distrito" />
@@ -48,33 +48,31 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             <option value="20">Hasta S/ 20</option>
             <option value="30">Hasta S/ 30</option>
           </Select>
-          <Button type="submit">Filtrar</Button>
+          <Button type="submit" className="h-12">Buscar</Button>
         </form>
 
         <p className="flex items-center justify-between text-sm text-muted-fg">
           {events.length === 1 ? "1 evento encontrado" : `${events.length} eventos encontrados`}
           {filtered && (
-            <Link href="/eventos" className="font-medium underline">
+            <Link href="/eventos" className="font-semibold text-primary underline">
               Limpiar filtros
             </Link>
           )}
         </p>
         {events.length > 0 ? (
-          <ul className="divide-y overflow-hidden rounded-xl border">
+          <ul className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {events.map((event) => (
               <EventRow key={event.id} event={event} />
             ))}
           </ul>
         ) : (
-          <div className="rounded-xl border p-8 text-center">
-            <p className="font-medium">{filtered ? "No hay eventos con esos filtros" : "Aún no hay eventos abiertos"}</p>
-            <p className="mt-1 text-sm text-muted-fg">{filtered ? "Prueba con otra fecha o distrito." : "¿Organizas pichangas? Publica la primera."}</p>
-            {!filtered && (
-              <Link href="/ingresar" className={buttonClasses("primary", "md", "mt-4")}>
-                Crear evento
-              </Link>
-            )}
-          </div>
+          <EmptyState
+            icon={CalendarSearch}
+            title={filtered ? "No hay eventos con esos filtros" : "Aún no hay eventos abiertos"}
+            text={filtered ? "Prueba con otra fecha o distrito." : "¿Organizas pichangas? Publica la primera."}
+          >
+            <ButtonLink href={filtered ? "/eventos" : "/ingresar?crear=1"}>{filtered ? "Ver todos" : "Crear evento"}</ButtonLink>
+          </EmptyState>
         )}
       </main>
       <SiteFooter />

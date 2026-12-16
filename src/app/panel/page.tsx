@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ChevronRight, Plus, Repeat2 } from "lucide-react";
-import { requireOrganizer } from "@/server/session";
+import { Banknote, CalendarPlus, Check, ChevronRight, Hourglass, Plus, Repeat2, Users } from "lucide-react";
+import { requireOrganizer, type Organizer } from "@/server/session";
 import { listEvents, monthSummary, type EventWithStats } from "@/server/events";
 import { purgeOldReceipts } from "@/server/registrations";
-import { ButtonLink, Card, Progress, StatusBadge } from "@/components/ui";
+import { DateTile } from "@/components/event-row";
+import { ButtonLink, EmptyState, PageHeader, Progress, Stat, StatusBadge, cn } from "@/components/ui";
 import { formatMoney, formatShortDay, formatTimeRange } from "@/lib/format";
 
 export default async function PanelHome() {
@@ -11,46 +12,55 @@ export default async function PanelHome() {
   // Limpieza perezosa: libera espacio de la BD sin tareas programadas.
   await purgeOldReceipts().catch(() => 0);
   const [{ upcoming, past }, month] = await Promise.all([listEvents(organizer.id), monthSummary(organizer.id)]);
+  const pending = [...upcoming, ...past].filter((e) => e.pending_count > 0);
+  const started = upcoming.length + past.length > 0;
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Hola, {organizer.name.split(" ")[0]}</h1>
+      <PageHeader title={`Hola, ${organizer.name.split(" ")[0]}`} text={pending.length > 0 ? "Tienes pagos esperando tu revisión." : upcoming.length > 0 ? "Todo al día. Así van tus próximos partidos." : undefined}>
         <ButtonLink href="/panel/eventos/nuevo">
-          <Plus className="size-4" aria-hidden /> Nuevo evento
+          <Plus className="size-5" aria-hidden /> Nuevo evento
         </ButtonLink>
-      </div>
+      </PageHeader>
 
-      <section aria-label="Resumen del mes" className="grid grid-cols-3 gap-2">
-        <Stat label="Cobrado este mes" value={formatMoney(month.approved_cents)} />
-        <Stat label="Jugadores pagados" value={String(month.spots)} />
-        <Stat label="Por validar" value={String(month.pending)} highlight={month.pending > 0} />
+      {!started && <FirstSteps organizer={organizer} />}
+
+      <section aria-label="Resumen del mes" className="stagger grid grid-cols-3 gap-2 sm:gap-4">
+        <Stat icon={Banknote} label="Cobrado este mes" value={formatMoney(month.approved_cents)} tone="sky" />
+        <Stat icon={Users} label="Jugadores pagados" value={month.spots} />
+        <Stat icon={Hourglass} label="Por validar" value={month.pending} tone="sun" className={month.pending > 0 ? "border-warn" : undefined} />
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-fg">Próximos</h2>
+      <section className="space-y-4">
+        <h2 className="text-xl font-bold">Próximos partidos</h2>
         {upcoming.length === 0 ? (
-          <Card className="text-center text-sm text-muted-fg">
-            No tienes eventos próximos.{" "}
-            {past.length > 0 ? "Reutiliza uno de abajo para crearlo en segundos." : "Crea el primero y comparte el link por WhatsApp."}
-          </Card>
+          <EmptyState
+            icon={CalendarPlus}
+            title="No tienes partidos próximos"
+            text={past.length > 0 ? "Repite uno de abajo en segundos, o crea uno nuevo." : "Crea el primero y comparte el link por WhatsApp."}
+          />
         ) : (
-          upcoming.map((e) => <EventCard key={e.id} event={e} />)
+          <ul className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {upcoming.map((e) => (
+              <EventCard key={e.id} event={e} />
+            ))}
+          </ul>
         )}
       </section>
 
       {past.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-fg">Anteriores</h2>
-          <ul className="divide-y rounded-xl border">
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold">Anteriores</h2>
+          <ul className="surface divide-y overflow-hidden">
             {past.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 p-3">
+              <li key={e.id} className="flex items-center gap-3 p-3 pl-4 transition hover:bg-muted">
                 <Link href={`/panel/eventos/${e.id}`} className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{e.name}</p>
-                  <p className="text-xs text-muted-fg">
-                    {formatShortDay(e.starts_at)} · {e.taken}/{e.capacity} · {formatMoney(e.approved_cents)}
+                  <p className="truncate font-bold">{e.name}</p>
+                  <p className="text-sm text-muted-fg">
+                    {formatShortDay(e.starts_at)} · {e.taken}/{e.capacity} jugadores · {formatMoney(e.approved_cents)}
                   </p>
                 </Link>
+                {e.pending_count > 0 && <span className="hidden rounded-full bg-warn-soft px-3 py-1 text-xs font-bold text-warn sm:block">{e.pending_count} por validar</span>}
                 <ButtonLink href={`/panel/eventos/nuevo?desde=${e.id}`} variant="outline" size="sm">
                   <Repeat2 className="size-4" aria-hidden /> Reutilizar
                 </ButtonLink>
@@ -63,42 +73,72 @@ export default async function PanelHome() {
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+/** Guía de los primeros pasos: desaparece al crear el primer evento. */
+function FirstSteps({ organizer }: { organizer: Organizer }) {
+  const ready = !!organizer.yape_phone || !!organizer.plin_phone;
+  const steps = [
+    { done: ready, title: "Di dónde te pagan", text: "Tu número de Yape o Plin", href: "/panel/cobros" },
+    { done: false, title: "Crea tu primer partido", text: "Cancha, hora, precio y cupos", href: ready ? "/panel/eventos/nuevo" : "/panel/cobros" },
+    { done: false, title: "Comparte el link", text: "Te lo damos listo para WhatsApp", href: null },
+  ];
+  const current = ready ? 1 : 0;
   return (
-    <div className={`rounded-xl border p-3 ${highlight ? "border-warn/40 bg-warn-soft" : ""}`}>
-      <p className="text-lg font-bold tabular">{value}</p>
-      <p className="text-xs text-muted-fg">{label}</p>
-    </div>
+    <section aria-label="Primeros pasos" className="pitch rounded-3xl p-5 sm:p-7">
+      <h2 className="text-2xl font-extrabold">Empieza en 3 pasos</h2>
+      <ol className="mt-5 grid gap-3 md:grid-cols-3">
+        {steps.map((s, i) => {
+          const body = (
+            <>
+              <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full font-extrabold", s.done || i === current ? "bg-lime text-lime-fg" : "bg-white/20")}>
+                {s.done ? <Check className="size-5" strokeWidth={3} aria-label="Listo" /> : i + 1}
+              </span>
+              <span>
+                <span className="block font-bold">{s.title}</span>
+                <span className="text-sm text-white/85">{s.text}</span>
+              </span>
+              {i === current && <ChevronRight className="ml-auto size-5" aria-hidden />}
+            </>
+          );
+          const style = cn("flex h-full items-center gap-3 rounded-2xl p-4", i === current ? "bg-white/20 ring-2 ring-lime transition hover:bg-white/30" : "bg-white/10");
+          return <li key={s.title}>{i === current && s.href ? <Link href={s.href} className={style}>{body}</Link> : <div className={style}>{body}</div>}</li>;
+        })}
+      </ol>
+    </section>
   );
 }
 
 function EventCard({ event: e }: { event: EventWithStats }) {
   return (
-    <Link href={`/panel/eventos/${e.id}`} className="block rounded-xl border p-4 transition hover:border-border-strong hover:bg-muted/50">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{e.name}</p>
-          <p className="text-sm text-muted-fg">
-            {formatShortDay(e.starts_at)} · {formatTimeRange(e.starts_at, e.ends_at)} · {e.venue}
-          </p>
+    <li>
+      <Link href={`/panel/eventos/${e.id}`} className={cn("surface surface-link flex h-full flex-col gap-4 p-4", e.pending_count > 0 && "border-warn")}>
+        <div className="flex gap-4">
+          <DateTile date={e.starts_at} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display truncate text-lg font-bold">{e.name}</p>
+            <p className="text-sm text-muted-fg">{formatTimeRange(e.starts_at, e.ends_at)}</p>
+            <p className="truncate text-sm text-muted-fg">{e.venue}</p>
+          </div>
         </div>
-        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-fg" aria-hidden />
-      </div>
-      <div className="mt-3 flex items-center gap-3">
-        <div className="flex-1">
+        <div className="mt-auto space-y-2">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-bold tabular">
+              {e.taken} de {e.capacity} cupos
+            </span>
+            <span className="text-muted-fg">{formatMoney(e.approved_cents)} cobrado</span>
+          </div>
           <Progress value={e.taken} max={e.capacity} label={`${e.taken} de ${e.capacity} cupos`} />
         </div>
-        <span className="text-sm font-medium tabular">
-          {e.taken}/{e.capacity}
-        </span>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        {e.status !== "OPEN" && <StatusBadge status={e.status} />}
-        {e.pending_count > 0 && (
-          <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">{e.pending_count} por validar</span>
+        {(e.status !== "OPEN" || e.pending_count > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {e.status !== "OPEN" && <StatusBadge status={e.status} />}
+            {e.pending_count > 0 && (
+              <span className="rounded-full bg-warn-soft px-3 py-1 text-xs font-bold text-warn">
+                {e.pending_count} {e.pending_count === 1 ? "pago" : "pagos"} por validar
+              </span>
+            )}
+          </div>
         )}
-        <span className="ml-auto text-sm text-muted-fg">{formatMoney(e.approved_cents)} cobrado</span>
-      </div>
-    </Link>
+      </Link>
+    </li>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { profileSchema } from "@/lib/validators";
+import { toast } from "./toast";
 import { Alert, Button, Field, Input } from "./ui";
 
 interface Values {
@@ -17,7 +18,7 @@ export function ProfileForm({ initial }: { initial: Values }) {
   const router = useRouter();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (key: keyof Values) => (e: React.ChangeEvent<HTMLInputElement>) => setValues((v) => ({ ...v, [key]: e.target.value }));
 
@@ -35,18 +36,18 @@ export function ProfileForm({ initial }: { initial: Values }) {
     setSaving(true);
     try {
       await api("/api/panel/profile", { method: "PATCH", json: values });
-      setMessage({ tone: "ok", text: "Datos guardados." });
+      toast("Datos guardados");
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError) setErrors(error.fields);
-      setMessage({ tone: "bad", text: error instanceof ApiError ? error.message : "No se pudo guardar." });
+      setMessage(error instanceof ApiError ? error.message : "No se pudo guardar.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border p-4">
+    <form onSubmit={submit} noValidate className="surface space-y-5 p-5 sm:p-6">
       <Field label="Tu nombre (visible en tus eventos)" htmlFor="name" error={errors.name}>
         <Input id="name" autoComplete="name" value={values.name} onChange={set("name")} />
       </Field>
@@ -61,8 +62,8 @@ export function ProfileForm({ initial }: { initial: Values }) {
           <Input id="plinPhone" inputMode="numeric" maxLength={11} placeholder="Opcional" value={values.plinPhone} onChange={set("plinPhone")} />
         </Field>
       </div>
-      {message && <Alert tone={message.tone}>{message.text}</Alert>}
-      <Button type="submit" className="w-full" loading={saving}>
+      {message && <Alert tone="bad">{message}</Alert>}
+      <Button type="submit" size="lg" className="w-full" loading={saving}>
         Guardar
       </Button>
     </form>

@@ -8,7 +8,7 @@ export function TeamBadge({ team, className = "size-7" }: { team: TeamRow; class
     return <img src={`/api/logo/${team.id}?v=${team.logo_v}`} alt="" className={cn("shrink-0 rounded-full border bg-white object-contain", className)} />;
   }
   return (
-    <span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-fg", className)}>
+    <span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-violet-soft text-xs font-extrabold text-violet", className)}>
       {team.name.charAt(0).toUpperCase()}
     </span>
   );

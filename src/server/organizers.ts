@@ -5,6 +5,7 @@ import { env } from "./env";
 import { parse } from "./validate";
 import { profileSchema } from "@/lib/validators";
 import type { GoogleProfile } from "./google";
+import type { PasswordProfile } from "./password";
 
 interface SessionRow {
   id: string;
@@ -12,35 +13,41 @@ interface SessionRow {
 }
 
 /**
- * Crea la cuenta la primera vez que la organizadora entra con Google, o la recupera.
- * Una cuenta por persona: se identifica por el "sub" de Google y el correo es único.
+ * Crea la cuenta la primera vez que alguien entra, o la recupera. Una cuenta por correo: entrar con Google
+ * y con contraseña lleva a la misma, porque ambos caminos exigen el correo verificado.
  */
-export async function signInWithGoogle(profile: GoogleProfile): Promise<SessionRow & { created: boolean }> {
-  const existing = await queryOne<SessionRow>(`SELECT id, session_version FROM organizers WHERE google_sub = $1`, [profile.sub]);
+async function signIn(identity: { column: "google_sub" | "auth_user_id"; id: string; email: string; name: string }) {
+  const { column, id, email, name } = identity;
+  const find = () => queryOne<SessionRow>(`SELECT id, session_version FROM organizers WHERE ${column} = $1`, [id]);
+  const existing = await find();
   if (existing) return { ...existing, created: false };
 
-  const sameEmail = await queryOne<{ id: string }>(`SELECT id FROM organizers WHERE email = $1`, [profile.email]);
-  if (sameEmail) {
-    throw new AppError("CONFLICT", "Ya existe una cuenta con ese correo. Entra con la misma cuenta de Google con la que te registraste.");
-  }
+  // Mismo correo, otro método: se enlaza. Un google_sub distinto nunca se reemplaza.
+  // Se cierran las sesiones previas: la cuenta pudo crearse antes sin confirmar el correo.
+  const linked = await queryOne<SessionRow>(
+    `UPDATE organizers SET ${column} = $2, session_version = session_version + 1 WHERE email = $1 ${column === "google_sub" ? "AND google_sub IS NULL" : ""} RETURNING id, session_version`,
+    [email, id],
+  );
+  if (linked) return { ...linked, created: false };
   try {
     const created = await queryOne<SessionRow>(
-      `INSERT INTO organizers (google_sub, email, name, holder_name, trial_ends_at)
+      `INSERT INTO organizers (${column}, email, name, holder_name, trial_ends_at)
        VALUES ($1, $2, $3, $3, now() + make_interval(days => $4))
        RETURNING id, session_version`,
-      [profile.sub, profile.email, profile.name, env().TRIAL_DAYS],
+      [id, email, name, env().TRIAL_DAYS],
     );
     return { ...created!, created: true };
   } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
     // Dos inicios de sesión simultáneos de la misma persona: el segundo reutiliza la cuenta.
-    if (isUniqueViolation(error)) {
-      const row = await queryOne<SessionRow>(`SELECT id, session_version FROM organizers WHERE google_sub = $1`, [profile.sub]);
-      if (row) return { ...row, created: false };
-      throw new AppError("CONFLICT", "Ya existe una cuenta con ese correo.");
-    }
-    throw error;
+    const row = await find();
+    if (row) return { ...row, created: false };
+    throw new AppError("CONFLICT", "Ya existe una cuenta con ese correo.");
   }
 }
+
+export const signInWithGoogle = (p: GoogleProfile) => signIn({ column: "google_sub", id: p.sub, email: p.email, name: p.name });
+export const signInWithPassword = (p: PasswordProfile) => signIn({ column: "auth_user_id", id: p.id, email: p.email, name: p.name });
 
 export async function updateProfile(organizerId: string, input: unknown) {
   const data = parse(profileSchema, input);
@@ -67,7 +74,7 @@ export async function revokeSessions(organizerId: string) {
   await query(`UPDATE organizers SET session_version = session_version + 1 WHERE id = $1`, [organizerId]);
 }
 
-export function trialStatus(trialEndsAt: Date, now = new Date()) {
-  const daysLeft = Math.ceil((trialEndsAt.getTime() - now.getTime()) / 86_400_000);
-  return { daysLeft: Math.max(daysLeft, 0), expired: daysLeft <= 0, blocked: daysLeft <= 0 && env().ENFORCE_TRIAL };
+/** Cierra las sesiones de un correo (tras cambiar la contraseña). */
+export async function revokeSessionsByEmail(email: string) {
+  await query(`UPDATE organizers SET session_version = session_version + 1 WHERE email = $1`, [email]);
 }

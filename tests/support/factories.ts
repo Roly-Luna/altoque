@@ -14,7 +14,7 @@ export async function makeOrganizer(opts: { yape?: string | null; email?: string
   const created = await signInWithGoogle({ sub, email: opts.email ?? `${sub.slice(0, 8)}@gmail.com`, name: "Ana Pérez" });
   const yape = opts.yape === undefined ? "987654321" : opts.yape;
   await query(`UPDATE organizers SET yape_phone = $2, holder_name = 'Ana P.' WHERE id = $1`, [created.id, yape]);
-  const organizer = await readSession(createSessionToken(created.id, created.session_version).token);
+  const organizer = await readSession((await createSessionToken(created.id, created.session_version)).token);
   return organizer!;
 }
 

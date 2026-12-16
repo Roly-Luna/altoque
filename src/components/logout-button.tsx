@@ -12,7 +12,7 @@ export function LogoutButton() {
   return (
     <Button
       variant="ghost"
-      size="sm"
+      className="size-10 px-0"
       loading={busy}
       aria-label="Salir"
       title="Salir"
@@ -23,7 +23,7 @@ export function LogoutButton() {
         router.refresh();
       }}
     >
-      {!busy && <LogOut className="size-4" aria-hidden />}
+      {!busy && <LogOut className="size-5" aria-hidden />}
     </Button>
   );
 }

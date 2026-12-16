@@ -16,7 +16,7 @@ export function TeamsManager({ tournamentId, teams, hasResults }: { tournamentId
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Equipos ({teams.length})</h2>
+        <h2 className="text-xl font-bold">Equipos ({teams.length})</h2>
         <Button variant="outline" size="sm" onClick={() => setEditing("new")} disabled={hasResults}>
           <Plus className="size-4" aria-hidden /> Agregar
         </Button>
@@ -25,7 +25,7 @@ export function TeamsManager({ tournamentId, teams, hasResults }: { tournamentId
       <ul className="grid gap-2 sm:grid-cols-2">
         {teams.map((team) => (
           <li key={team.id}>
-            <button type="button" onClick={() => setEditing(team)} className="flex w-full items-center gap-3 rounded-xl border p-3 text-left hover:bg-muted">
+            <button type="button" onClick={() => setEditing(team)} className="flex w-full items-center gap-3 surface surface-link p-3 text-left">
               <TeamBadge team={team} className="size-9" />
               <span className="min-w-0 flex-1 truncate font-medium">{team.name}</span>
               <Pencil className="size-4 text-muted-fg" aria-label="Editar" />
@@ -102,7 +102,7 @@ function TeamDialog({ tournamentId, team, canRemove, onClose }: { tournamentId: 
         </Field>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           {team?.logo_v && !file && !removeLogo && <TeamBadge team={team} className="size-12" />}
-          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border-strong px-3 font-semibold hover:bg-muted">
+          <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border-strong px-4 font-bold hover:bg-primary-soft">
             <ImageUp className="size-4" aria-hidden />
             <span className="max-w-40 truncate">{file ? file.name : "Logo (opcional)"}</span>
             <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

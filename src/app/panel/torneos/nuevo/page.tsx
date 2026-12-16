@@ -1,10 +1,8 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { getOwnedTournament, type TournamentRow } from "@/server/tournaments";
 import { isAppError } from "@/server/errors";
 import { TournamentForm, type TournamentFormValues } from "@/components/tournament-form";
-import { Alert } from "@/components/ui";
+import { Alert, PageHeader } from "@/components/ui";
 import { nextWeeklyDate } from "@/lib/format";
 import { tournamentToForm } from "../to-form";
 
@@ -21,11 +19,8 @@ export default async function NewTournamentPage({ searchParams }: { searchParams
   const initial = source ? reuse(source.tournament, source.teams.map((t) => t.name)) : EMPTY;
 
   return (
-    <div className="mx-auto max-w-lg space-y-5">
-      <Link href="/panel/torneos" className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden /> Torneos
-      </Link>
-      <h1 className="text-xl font-bold">{source ? "Reutilizar torneo" : "Nuevo torneo"}</h1>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader back={{ href: "/panel/torneos", label: "Torneos" }} title={source ? "Reutilizar torneo" : "Nuevo torneo"} />
       {source && <Alert>Copiamos los equipos y el formato de «{source.tournament.name}». Revisa la fecha y listo.</Alert>}
       <TournamentForm initial={initial} />
     </div>

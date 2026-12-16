@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, MapPin } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import type { ListedEvent } from "@/server/events";
 import { formatMoney, formatTimeRange, TIME_ZONE } from "@/lib/format";
 import { modalityLabel } from "@/lib/validators";
@@ -13,33 +13,44 @@ const weekday = part({ weekday: "short" });
 const day = part({ day: "2-digit" });
 const month = part({ month: "short" });
 
+/** Fecha como hoja de calendario: se reconoce de un vistazo. */
+export function DateTile({ date, className }: { date: Date; className?: string }) {
+  return (
+    <span className={cn("flex w-15 shrink-0 flex-col overflow-hidden rounded-2xl border bg-card text-center leading-none", className)}>
+      <span className="bg-primary py-1 text-[11px] font-bold uppercase text-primary-fg">{weekday(date)}</span>
+      <span className="font-display tabular pt-1.5 text-2xl font-extrabold">{day(date)}</span>
+      <span className="pb-1.5 text-[11px] font-semibold uppercase text-muted-fg">{month(date)}</span>
+    </span>
+  );
+}
+
+/** Evento abierto, como tarjeta. */
 export function EventRow({ event }: { event: ListedEvent }) {
   const full = event.available === 0;
+  const few = event.available <= 3;
   return (
-    <li>
-      <Link href={`/e/${event.slug}`} className="group flex items-center gap-3 px-3 py-4 transition hover:bg-muted sm:gap-4 sm:px-5">
-        <div className="flex w-14 shrink-0 flex-col items-center rounded-md border bg-muted py-1.5 leading-none">
-          <span className="text-[11px] font-medium uppercase text-muted-fg">{weekday(event.starts_at)}</span>
-          <span className="tabular mt-1 text-xl font-semibold">{day(event.starts_at)}</span>
-          <span className="mt-1 text-[11px] uppercase text-muted-fg">{month(event.starts_at)}</span>
+    <li className="min-w-0">
+      <Link href={`/e/${event.slug}`} className="surface surface-link flex h-full flex-col gap-4 p-4">
+        <div className="flex gap-4">
+          <DateTile date={event.starts_at} />
+          <div className="min-w-0 flex-1">
+            <p className="font-display truncate text-lg font-bold">{event.name}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-fg">
+              <Clock className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{[formatTimeRange(event.starts_at, event.ends_at), event.modality && modalityLabel(event.modality)].filter(Boolean).join(" · ")}</span>
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-fg">
+              <MapPin className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{[event.venue, event.district].filter(Boolean).join(" · ")}</span>
+            </p>
+          </div>
         </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate font-medium group-hover:underline">{event.name}</p>
-          <p className="flex items-center gap-1 text-sm text-muted-fg">
-            <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">{[event.venue, event.district].filter(Boolean).join(" · ")}</span>
-          </p>
-          <p className="truncate text-sm text-muted-fg">
-            {[formatTimeRange(event.starts_at, event.ends_at), event.modality && modalityLabel(event.modality), event.organizer_name].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <span className="tabular font-semibold">{formatMoney(event.price_cents)}</span>
-          <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", full ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok")}>
-            {full ? "Lleno" : event.available === 1 ? "1 cupo" : `${event.available} cupos`}
+        <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3">
+          <span className="font-display tabular text-xl font-extrabold">{formatMoney(event.price_cents)}</span>
+          <span className={cn("rounded-full px-3 py-1 text-sm font-bold", full ? "bg-muted text-muted-fg" : few ? "bg-warn-soft text-warn" : "bg-primary-soft text-ok")}>
+            {full ? "Lleno" : few ? `¡${event.available === 1 ? "Queda 1 cupo" : `Quedan ${event.available}`}!` : `${event.available} cupos`}
           </span>
         </div>
-        <ChevronRight className="hidden size-4 shrink-0 text-muted-fg sm:block" aria-hidden />
       </Link>
     </li>
   );
