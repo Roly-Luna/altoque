@@ -9,7 +9,7 @@ import { formatMoney, formatShortDay, formatTimeRange } from "@/lib/format";
 export default async function PanelHome() {
   const organizer = await requireOrganizer();
   // Limpieza perezosa: libera espacio de la BD sin tareas programadas.
-  await purgeOldReceipts(organizer.id).catch(() => 0);
+  await purgeOldReceipts().catch(() => 0);
   const [{ upcoming, past }, month] = await Promise.all([listEvents(organizer.id), monthSummary(organizer.id)]);
 
   return (

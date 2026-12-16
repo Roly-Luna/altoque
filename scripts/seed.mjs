@@ -27,10 +27,10 @@ try {
     const insertEvent = async (slug, name, days, price, capacity) =>
       (
         await client.query(
-          `INSERT INTO events (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes)
+          `INSERT INTO events (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes, field_label, court_label, modality)
            VALUES ($1, $2, $3, 'Complejo La Bombonera', 'Av. Primavera 1234', 'Surco',
                    (${at(days, 20)}) AT TIME ZONE 'America/Lima', (${at(days, 21)}) AT TIME ZONE 'America/Lima', $4, $5,
-                   'Trae camiseta clara y oscura.')
+                   'Trae camiseta clara y oscura.', '2', '4', 'F7')
            RETURNING id`,
           [organizerId, slug, name, price, capacity],
         )
@@ -54,6 +54,31 @@ try {
     await pay(e1, "DEMO2345EF", "Jorge Salas", 2, ["Invitado 1"], "PLIN", "55102938", "PENDING");
     await pay(past, "DEMO2345GH", "Carlos Ramírez", 1, [], "YAPE", "10200001", "APPROVED");
     console.log("Seed: organizadora demo, 3 eventos y 4 pagos creados.");
+  }
+  const hasCup = (await client.query(`SELECT 1 FROM tournaments WHERE slug = 'copa-demo'`)).rowCount;
+  if (!hasCup) {
+    // 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso.
+    const cup = (
+      await client.query(
+        `INSERT INTO tournaments (organizer_id, slug, name, venue, district, field_label, court_label, starts_at, ends_at, legs)
+         SELECT $1, 'copa-demo', 'Copa Demo', 'Complejo La Bombonera', 'Surco', '2', '4', d + interval '19 hours', d + interval '21 hours', 2
+           FROM (SELECT (date_trunc('day', now() AT TIME ZONE 'America/Lima') + interval '5 days') AT TIME ZONE 'America/Lima' AS d) x
+         RETURNING id`,
+        [organizerId],
+      )
+    ).rows[0].id;
+    const teams = [];
+    for (const [i, name] of ["Los Cracks", "Barrio FC", "La Banda"].entries()) {
+      teams.push((await client.query(`INSERT INTO tournament_teams (tournament_id, position, name) VALUES ($1, $2, $3) RETURNING id`, [cup, i + 1, name])).rows[0].id);
+    }
+    const fixture = [[1, 1, 2, 3, 1], [1, 2, 0, 1, 1], [1, 0, 1, null, null], [2, 2, 1, null, null], [2, 0, 2, null, null], [2, 1, 0, null, null]];
+    for (const [i, [leg, home, away, hg, ag]] of fixture.entries()) {
+      await client.query(
+        `INSERT INTO tournament_matches (tournament_id, seq, leg, home_team_id, away_team_id, home_goals, away_goals) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [cup, i + 1, leg, teams[home], teams[away], hg, ag],
+      );
+    }
+    console.log("Seed: torneo demo creado.");
   }
   await client.query("COMMIT");
 } catch (error) {

@@ -22,6 +22,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       <h1 className="text-xl font-bold">Editar evento</h1>
       <EventForm
         eventId={event.id}
+        photoUrl={event.photo_v ? `/api/foto/${event.id}?v=${event.photo_v}` : undefined}
         priceLocked={event.taken > 0}
         initial={{
           name: event.name,
@@ -32,7 +33,11 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           startTime: start.time,
           endTime: toLimaParts(event.ends_at).time,
           price: centsToInput(event.price_cents),
-          capacity: event.capacity,
+          capacity: String(event.capacity),
+          mapsUrl: event.maps_url ?? "",
+          fieldLabel: event.field_label ?? "",
+          courtLabel: event.court_label ?? "",
+          modality: event.modality ?? "",
           notes: event.notes ?? "",
         }}
       />

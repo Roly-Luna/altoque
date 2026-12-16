@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkoutSchema, eventSchema, profileSchema, reviewSchema } from "@/lib/validators";
+import { checkoutSchema, eventSchema, googleMapsUrl, profileSchema, reviewSchema } from "@/lib/validators";
 
-const base = { fullName: "Carlos Ramírez", docType: "DNI", docNumber: "71234567", spots: 1, guests: [], method: "YAPE", operationNumber: "01234567", acceptTerms: true };
+const base = { fullName: "Carlos Ramírez", docType: "DNI", docNumber: "71234567", spots: 1, guests: [], method: "YAPE", operationNumber: "01234567", receiptAmountCents: 1500, acceptTerms: true };
 
 describe("checkoutSchema", () => {
   it("acepta un pago válido", () => {
@@ -36,5 +36,21 @@ describe("otros esquemas", () => {
   it("rechazo exige motivo", () => {
     expect(reviewSchema.safeParse({ decision: "reject" }).success).toBe(false);
     expect(reviewSchema.safeParse({ decision: "approve" }).success).toBe(true);
+  });
+});
+
+describe("googleMapsUrl", () => {
+  it("acepta links de Google Maps, incluso dentro de un texto compartido", () => {
+    expect(googleMapsUrl("La Bombonera https://maps.app.goo.gl/AbC123")).toBe("https://maps.app.goo.gl/AbC123");
+    expect(googleMapsUrl("https://www.google.com.pe/maps/place/x")).toContain("/maps/place/x");
+  });
+  it("rechaza otros sitios y esquemas", () => {
+    for (const bad of ["https://evil.com/maps", "https://google.com.evil.com/maps", "https://www.google.com/search?q=x", "javascript:alert(1)", "hola"]) {
+      expect(googleMapsUrl(bad)).toBeNull();
+    }
+  });
+  it("campo y cancha guardan solo el identificador", () => {
+    const ev = { name: "Pichanga", venue: "Local", date: "2026-12-20", startTime: "20:00", endTime: "21:00", price: "15", capacity: 14 };
+    expect(eventSchema.parse({ ...ev, fieldLabel: "Campo 2", courtLabel: "4" })).toMatchObject({ fieldLabel: "2", courtLabel: "4" });
   });
 });

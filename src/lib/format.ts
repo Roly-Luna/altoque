@@ -79,3 +79,32 @@ export function guestNames(raw: readonly string[], spots: number): string[] {
     return name || `Invitado ${i + 1}`;
   });
 }
+
+/** ("2", "4") → "Campo 2, Cancha 4" */
+export function formatCourt(field: string | null, court: string | null): string {
+  return [field && `Campo ${field}`, court && `Cancha ${court}`].filter(Boolean).join(", ");
+}
+
+/** Link de Google Maps: el que pegó quien organiza o, si no hay, una búsqueda por nombre y dirección. */
+export function mapsLink(place: { maps_url: string | null; venue: string; address: string | null; district: string | null }): string {
+  if (place.maps_url) return place.maps_url;
+  const search = [place.venue, place.address, place.district].filter(Boolean).join(", ");
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(search)}`;
+}
+
+/** Suma días a una fecha "YYYY-MM-DD". */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Inicio y fin en hora de Lima. Si el fin es menor que el inicio (22:00 a 00:00), termina al día siguiente.
+ */
+export function toTimes(date: string, startTime: string, endTime: string) {
+  const startsAt = limaDateTime(date, startTime);
+  let endsAt = limaDateTime(date, endTime);
+  if (endsAt <= startsAt) endsAt = new Date(endsAt.getTime() + 86_400_000);
+  return { startsAt, endsAt };
+}
+
+export const minutesBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);

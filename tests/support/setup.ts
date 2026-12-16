@@ -9,7 +9,7 @@ process.env.ENFORCE_TRIAL = "false";
 const { query, closePool } = await import("@/server/db");
 
 beforeEach(async () => {
-  await query("TRUNCATE registrations, events, organizers RESTART IDENTITY CASCADE");
+  await query("TRUNCATE tournaments, registrations, events, organizers RESTART IDENTITY CASCADE");
 });
 
 afterAll(async () => {

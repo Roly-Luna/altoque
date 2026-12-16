@@ -47,10 +47,29 @@ export function extractOperationNumber(text: string): string | null {
   return null;
 }
 
+const AMOUNT = String.raw`\s*(\d{1,3}(?:,\d{3})+|\d{1,5})(?:[.,](\d{1,2}))?(?![\d\/])`;
+/** Título o etiqueta que va justo antes del monto. */
+const AMOUNT_HEADING = /yapeaste|plineaste|\bmonto\b|(pago|env[ií]o|transferencia) exitos[oa]/i;
+const AMOUNT_ALONE = new RegExp("^" + AMOUNT + String.raw`\s*$`);
+const AMOUNT_PATTERNS = [
+  new RegExp(String.raw`S\s*[\/|]\s*\.?` + AMOUNT, "i"),
+  // El OCR a veces lee la «S» como 5 o $. Se exige que no sea parte de una fecha (15/12/2026).
+  new RegExp(String.raw`(?<![\d\/])[5$]\s*\/\s*\.?` + AMOUNT),
+];
+
 /** Monto pagado que aparece en la captura (en céntimos), o null. */
 export function extractAmountCents(text: string): number | null {
-  const match = /S\s*\/\s*\.?\s*(\d{1,5}(?:[.,]\d{1,2})?)/i.exec(text);
-  if (!match) return null;
-  const [soles, decimals = ""] = match[1]!.replace(",", ".").split(".");
-  return Number(soles) * 100 + Number(decimals.padEnd(2, "0"));
+  const toCents = (match: RegExpExecArray) => Number(match[1]!.replace(/,/g, "")) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  for (const pattern of AMOUNT_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return toCents(match);
+  }
+  // El OCR perdió el «S/»: un número solo en su línea, justo después del título.
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  for (const [i, line] of lines.entries()) {
+    if (!AMOUNT_HEADING.test(line)) continue;
+    const match = AMOUNT_ALONE.exec(lines[i + 1] ?? "");
+    if (match) return toCents(match);
+  }
+  return null;
 }

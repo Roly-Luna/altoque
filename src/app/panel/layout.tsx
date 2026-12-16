@@ -18,10 +18,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4">
-          <Logo href="/panel" />
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-x-3 px-4">
+          <div className="flex h-14 items-center">
+            <Logo href="/panel" />
+          </div>
+          <PanelNav />
           <div className="flex items-center gap-1">
-            <PanelNav />
             <ThemeToggle />
             <LogoutButton />
           </div>

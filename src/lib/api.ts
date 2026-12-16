@@ -36,3 +36,10 @@ export async function api<T = unknown>(path: string, options: { method?: string;
   }
   return payload?.data as T;
 }
+
+/** Primer error de cada campo, para mostrarlo junto a su input. */
+export function issuesToFields(issues: readonly { path: PropertyKey[]; message: string }[]): Record<string, string> {
+  const fields: Record<string, string> = {};
+  for (const issue of issues) fields[issue.path.map(String).join(".")] ??= issue.message;
+  return fields;
+}

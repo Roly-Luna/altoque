@@ -10,7 +10,7 @@ import { ButtonLink, Progress, StatusBadge } from "@/components/ui";
 import { ShareButtons } from "@/components/share-buttons";
 import { EventStatusActions } from "@/components/event-status-actions";
 import { RegistrationsList } from "@/components/registrations-list";
-import { formatDay, formatMoney, formatTimeRange } from "@/lib/format";
+import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const organizer = await requireOrganizer();
@@ -24,7 +24,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const started = event.starts_at <= now;
   const badge = event.status === "CANCELED" ? "CANCELED" : finished ? "FINISHED" : event.status;
   const url = await absoluteUrl(`/e/${event.slug}`);
-  const shareText = `⚽ ${event.name}\n${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)}\n📍 ${event.venue}\n💵 ${formatMoney(event.price_cents)} por persona\nPaga tu cupo aquí 👉 ${url}`;
+  const place = [event.venue, formatCourt(event.field_label, event.court_label)].filter(Boolean).join(" · ");
+  const shareText = `⚽ ${event.name}\n${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)}\n📍 ${place}${event.maps_url ? `\n🗺️ ${event.maps_url}` : ""}\n💵 ${formatMoney(event.price_cents)} por persona\nPaga tu cupo aquí 👉 ${url}`;
 
   return (
     <div className="space-y-6">
@@ -38,7 +39,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           <StatusBadge status={badge} />
         </div>
         <p className="text-sm text-muted-fg">
-          {formatDay(event.starts_at)} · {formatTimeRange(event.starts_at, event.ends_at)} · {event.venue} · {formatMoney(event.price_cents)} c/u
+          {formatDay(event.starts_at)} · {formatTimeRange(event.starts_at, event.ends_at)} · {place} · {formatMoney(event.price_cents)} c/u
         </p>
       </header>
 
@@ -74,7 +75,14 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         <ButtonLink href={`/panel/eventos/nuevo?desde=${event.id}`} variant="outline" size="sm">
           <Repeat2 className="size-4" aria-hidden /> Reutilizar
         </ButtonLink>
-        {!finished && <EventStatusActions eventId={event.id} status={event.status} started={started} />}
+        <EventStatusActions
+          eventId={event.id}
+          name={event.name}
+          status={event.status}
+          started={started}
+          finished={finished}
+          hasPayments={registrations.length > 0}
+        />
       </div>
 
       <RegistrationsList

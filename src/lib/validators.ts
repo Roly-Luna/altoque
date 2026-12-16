@@ -1,6 +1,7 @@
 // Validaciones compartidas: el navegador las usa para avisar y el servidor SIEMPRE las vuelve a aplicar.
 import { z } from "zod";
 import { parseMoneyToCents } from "./format";
+import { MAX_MATCH_MINUTES, MAX_TEAMS, MIN_MATCH_MINUTES } from "./tournament";
 
 const text = (min: number, max: number, label: string) =>
   z
@@ -28,17 +29,70 @@ const optionalPhone = z
   .optional()
   .transform((v) => (v ? v : null));
 
+// --- Lugar (eventos y torneos) --------------------------------------------------
+
+/** Extrae el link de Google Maps del texto pegado («Compartir» suele incluir el nombre del lugar). */
+export function googleMapsUrl(value: string): string | null {
+  const raw = /https?:\/\/\S+/i.exec(value)?.[0];
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    url.protocol = "https:";
+    const { hostname: host, pathname } = url;
+    const google = /^(www\.|maps\.)?google\.([a-z]{2,3}|com?\.[a-z]{2})$/.test(host);
+    const ok =
+      host === "maps.app.goo.gl" ||
+      (host === "goo.gl" && pathname.startsWith("/maps")) ||
+      (google && (host.startsWith("maps.") || pathname.startsWith("/maps")));
+    return ok ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const placeFields = {
+  venue: text(2, 80, "El local"),
+  address: optionalText(120, "La dirección"),
+  district: optionalText(60, "El distrito"),
+  mapsUrl: z
+    .string()
+    .trim()
+    .max(600, { error: "El link es demasiado largo" })
+    .refine((v) => !v || (googleMapsUrl(v)?.length ?? 501) <= 500, { error: "Pega un link de Google Maps (Compartir → Copiar link)" })
+    .optional()
+    .transform((v) => (v ? googleMapsUrl(v) : null)),
+  // Aceptan «2» o «Campo 2»: se guarda solo el identificador.
+  fieldLabel: optionalText(20, "El campo").transform((v) => v?.replace(/^campo\s+/i, "") ?? null),
+  courtLabel: optionalText(20, "La cancha").transform((v) => v?.replace(/^cancha\s+/i, "") ?? null),
+};
+
+const scheduleFields = {
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Elige la fecha" }),
+  startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "Elige la hora de inicio" }),
+  endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "Elige la hora de fin" }),
+};
+
+export const MODALITIES = ["F5", "F6", "F7", "F8", "F11"] as const;
+export const modalityLabel = (m: string) => `Fútbol ${m.slice(1)}`;
+
+/** Sugerencias para autocompletar; se puede escribir otro distrito. */
+export const LIMA_DISTRICTS = [
+  "Barranco", "Breña", "Callao", "Chorrillos", "Jesús María", "La Molina", "La Victoria", "Lince", "Los Olivos",
+  "Magdalena del Mar", "Miraflores", "Pueblo Libre", "San Borja", "San Isidro", "San Juan de Lurigancho",
+  "San Juan de Miraflores", "San Miguel", "Santiago de Surco", "Surquillo", "Villa El Salvador",
+];
+
 // --- Eventos -------------------------------------------------------------------
 
 export const eventSchema = z
   .object({
     name: text(3, 80, "El nombre"),
-    venue: text(2, 80, "La cancha"),
-    address: optionalText(120, "La dirección"),
-    district: optionalText(60, "El distrito"),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Elige la fecha" }),
-    startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "Elige la hora de inicio" }),
-    endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: "Elige la hora de fin" }),
+    ...placeFields,
+    ...scheduleFields,
+    modality: z
+      .enum(["", ...MODALITIES])
+      .optional()
+      .transform((v) => v || null),
     price: z
       .string()
       .trim()
@@ -81,7 +135,9 @@ export const checkoutSchema = z
       .string()
       .trim()
       .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
-      .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "Número de operación: 4 a 24 letras o números" })),
+      .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" })),
+    // Monto leído de la captura. El servidor exige que sea igual a precio × cupos.
+    receiptAmountCents: z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" }),
     acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
   })
   .superRefine((v, ctx) => {
@@ -116,3 +172,60 @@ export const profileSchema = z
   })
   .refine((v) => !!v.yapePhone || !!v.plinPhone, { path: ["yapePhone"], error: "Registra al menos Yape o Plin" })
   .refine((v) => !!v.holderName, { path: ["holderName"], error: "Escribe el nombre del titular que verá el participante" });
+
+// --- Torneos ----------------------------------------------------------------------------
+
+export const teamNameSchema = text(1, 40, "El nombre del equipo");
+
+const tournamentBase = z.object({
+  name: text(3, 80, "El nombre"),
+  ...placeFields,
+  ...scheduleFields,
+  legs: z.coerce.number().pipe(z.union([z.literal(1), z.literal(2)], { error: "Elige solo ida o ida y vuelta" })),
+  /** null = automático */
+  matchMinutes: z
+    .number({ error: "Ingresa los minutos" })
+    .int({ error: "Minutos enteros" })
+    .min(MIN_MATCH_MINUTES, { error: `Mínimo ${MIN_MATCH_MINUTES} min` })
+    .max(MAX_MATCH_MINUTES, { error: `Máximo ${MAX_MATCH_MINUTES} min` })
+    .nullable(),
+  breakMinutes: z.number({ error: "Ingresa los minutos" }).int({ error: "Minutos enteros" }).min(0, { error: "Mínimo 0" }).max(30, { error: "Máximo 30 min" }),
+});
+
+const differentTimes = (v: { startTime: string; endTime: string }) => v.startTime !== v.endTime;
+const sameTimeError = { path: ["endTime"], error: "La hora de fin debe ser distinta" };
+
+export const tournamentUpdateSchema = tournamentBase.refine(differentTimes, sameTimeError);
+export const tournamentSchema = tournamentBase
+  .extend({
+    teams: z
+      .array(teamNameSchema)
+      .min(2, { error: "Agrega al menos 2 equipos" })
+      .max(MAX_TEAMS, { error: `Máximo ${MAX_TEAMS} equipos` })
+      .refine((t) => new Set(t.map((n) => n.toLowerCase())).size === t.length, { error: "Hay equipos con el mismo nombre" }),
+  })
+  .refine(differentTimes, sameTimeError);
+
+const goals = z.number({ error: "Ingresa los goles" }).int().min(0).max(99, { error: "Máximo 99 goles" });
+export const matchSchema = z.union(
+  [
+    z.object({ homeGoals: goals, awayGoals: goals }),
+    z.object({ homeGoals: z.null(), awayGoals: z.null() }),
+    z.object({ move: z.enum(["up", "down"]) }),
+  ],
+  { error: "Ingresa los goles de ambos equipos (0 a 99)" },
+);
+
+// --- Explorador público y finanzas ----------------------------------------------------------
+
+const firstOf = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (Array.isArray(v) ? v[0] : v), schema);
+
+export const publicFiltersSchema = z.object({
+  q: firstOf(z.string().trim().max(60).optional().catch(undefined)),
+  district: firstOf(z.string().trim().max(60).optional().catch(undefined)),
+  when: firstOf(z.enum(["today", "week", "weekend"]).optional().catch(undefined)),
+  maxPrice: firstOf(z.coerce.number().int().min(1).max(1000).optional().catch(undefined)),
+});
+
+export const PERIODS = ["dia", "semana", "mes"] as const;
+export type Period = (typeof PERIODS)[number];

@@ -5,7 +5,7 @@ import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { getPaymentByCode } from "@/server/registrations";
 import { SiteHeader } from "@/components/site-shell";
 import { CopyLinkButton } from "@/components/copy-link-button";
-import { formatDay, formatMoney, formatTimeRange } from "@/lib/format";
+import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estado de tu pago", robots: { index: false } };
@@ -51,7 +51,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
           </div>
           <div>
             <dt>Dónde</dt>
-            <dd>{payment.venue}</dd>
+            <dd>{[payment.venue, formatCourt(payment.field_label, payment.court_label)].filter(Boolean).join(" · ")}</dd>
           </div>
           <div>
             <dt>Jugadores ({players.length})</dt>

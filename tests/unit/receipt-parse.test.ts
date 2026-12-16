@@ -21,6 +21,15 @@ describe("extractAmountCents", () => {
     expect(extractAmountCents("Yapeaste\nS/ 45.50")).toBe(4550);
     expect(extractAmountCents("S/ 30")).toBe(3000);
   });
+  it("lee miles y la S confundida con 5, sin confundir fechas", () => {
+    expect(extractAmountCents("S/ 1,200.50")).toBe(120050);
+    expect(extractAmountCents("15/12/2026\n5/ 30")).toBe(3000);
+    expect(extractAmountCents("5/12/2026")).toBeNull();
+  });
+  it("acepta el monto sin S/ solo si va justo después del título", () => {
+    expect(extractAmountCents("¡Yapeaste!\n\n30\n\nAna Demo")).toBe(3000);
+    expect(extractAmountCents("Ana Demo\n321\nNro. de operación\n55544761")).toBeNull();
+  });
   it("devuelve null si no hay monto", () => {
     expect(extractAmountCents("sin monto")).toBeNull();
   });

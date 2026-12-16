@@ -6,6 +6,7 @@ import { Check, ClipboardList, ImageIcon, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { DOC_LABELS } from "@/lib/validators";
+import { Dialog } from "./dialog";
 import { Alert, Button, Input, StatusBadge, cn } from "./ui";
 
 export interface RegistrationItem {
@@ -204,28 +205,5 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
         </Dialog>
       )}
     </section>
-  );
-}
-
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--overlay)] p-3 sm:items-center" onClick={onClose} role="presentation">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-bg p-4 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onClose()}
-      >
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h3 className="font-semibold">{title}</h3>
-          <button onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1 hover:bg-muted" autoFocus>
-            <X className="size-5" aria-hidden />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }
