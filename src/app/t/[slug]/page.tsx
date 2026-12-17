@@ -26,31 +26,33 @@ export default async function PublicTournamentPage({ params }: Props) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-2xl space-y-8 px-4 py-8">
-        <header>
-          <p className="text-sm font-medium text-primary">Torneo · {t.legs === 1 ? "solo ida" : "ida y vuelta"}</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-balance">{t.name}</h1>
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 lg:py-10">
+        <header className="pitch rounded-3xl p-6 sm:p-8">
+          <p className="text-sm font-semibold text-lime">Torneo · {t.legs === 1 ? "solo ida" : "ida y vuelta"}</p>
+          <h1 className="mt-1 text-4xl font-extrabold text-balance">{t.name}</h1>
           <p className="mt-4 flex items-center gap-2.5">
-            <CalendarDays className="size-4 text-muted-fg" aria-hidden /> {formatDay(t.starts_at)}, {formatTimeRange(t.starts_at, t.ends_at)}
+            <CalendarDays className="size-5 text-lime" aria-hidden /> {formatDay(t.starts_at)}, {formatTimeRange(t.starts_at, t.ends_at)}
           </p>
           <p className="mt-2 flex items-start gap-2.5">
-            <MapPin className="mt-1 size-4 shrink-0 text-muted-fg" aria-hidden />
+            <MapPin className="mt-1 size-5 shrink-0 text-lime" aria-hidden />
             <span>
               {[t.venue, t.address, t.district, formatCourt(t.field_label, t.court_label)].filter(Boolean).join(" · ")}{" "}
-              <a className="text-sm font-medium text-primary underline" href={mapsLink(t)} target="_blank" rel="noreferrer">
+              <a className="font-bold text-lime underline underline-offset-4" href={mapsLink(t)} target="_blank" rel="noreferrer">
                 Ver en Google Maps
               </a>
             </span>
           </p>
         </header>
-        <section className="space-y-3">
-          <h2 className="font-semibold">Tabla de posiciones</h2>
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <section className="min-w-0 space-y-3">
+          <h2 className="text-xl font-bold">Tabla de posiciones</h2>
           <StandingsTable teams={teams} matches={matches} />
         </section>
         <section className="space-y-3">
-          <h2 className="font-semibold">Partidos de {minutes} minutos</h2>
+          <h2 className="text-xl font-bold">Partidos de {minutes} minutos</h2>
           <Fixture matches={matches} teams={teams} times={times} showLegs={t.legs === 2} />
         </section>
+        </div>
       </main>
       <SiteFooter />
     </>

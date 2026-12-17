@@ -2,19 +2,31 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
+import { ButtonLink } from "./ui";
 
 export function SiteHeader({ action }: { action?: ReactNode }) {
+  const link = "rounded-full px-3 py-2 text-sm font-semibold text-muted-fg transition hover:bg-muted hover:text-fg";
   return (
-    <header className="border-b">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+    <header className="sticky top-0 z-30 border-b bg-bg/85 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <Logo />
-        <div className="flex items-center gap-2">
-          <Link href="/eventos" className="px-2 text-sm font-medium text-muted-fg hover:text-fg">
+        <nav aria-label="Principal" className="flex items-center gap-0.5 sm:gap-1">
+          <Link href="/eventos" className={link}>
             Eventos
           </Link>
+          <Link href="/precios" className={`${link} hidden sm:block`}>
+            Precios
+          </Link>
+          <Link href="/ayuda" className={`${link} hidden sm:block`}>
+            Ayuda
+          </Link>
           <ThemeToggle />
-          {action}
-        </div>
+          {action ?? (
+            <ButtonLink href="/ingresar" variant="outline" size="sm" className="ml-1">
+              Organizar
+            </ButtonLink>
+          )}
+        </nav>
       </div>
     </header>
   );
@@ -22,12 +34,18 @@ export function SiteHeader({ action }: { action?: ReactNode }) {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t">
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-muted-fg">
-        <span>© {new Date().getFullYear()} Al Toque · Lima, Perú</span>
-        <Link href="/terminos" className="hover:text-fg">
-          Términos y privacidad
-        </Link>
+    <footer className="mt-20 border-t bg-card">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-fg sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <Logo />
+          <p className="mt-1">Pichangas y torneos pagados por Yape o Plin. Lima, Perú.</p>
+        </div>
+        <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold [&_a:hover]:text-primary">
+          <Link href="/eventos">Eventos</Link>
+          <Link href="/precios">Precios</Link>
+          <Link href="/ayuda">Ayuda</Link>
+          <Link href="/terminos">Términos y privacidad</Link>
+        </nav>
       </div>
     </footer>
   );

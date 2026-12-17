@@ -55,6 +55,8 @@ try {
     await pay(past, "DEMO2345GH", "Carlos Ramírez", 1, [], "YAPE", "10200001", "APPROVED");
     console.log("Seed: organizadora demo, 3 eventos y 4 pagos creados.");
   }
+  // Yape de ejemplo de la empresa, para probar el pago de planes.
+  await client.query(`UPDATE app_settings SET holder_name = 'Al Toque (demo)', yape_phone = '999888777' WHERE id = 1 AND yape_phone IS NULL AND plin_phone IS NULL`);
   const hasCup = (await client.query(`SELECT 1 FROM tournaments WHERE slug = 'copa-demo'`)).rowCount;
   if (!hasCup) {
     // 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso.

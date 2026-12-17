@@ -123,6 +123,14 @@ export const METHODS = ["YAPE", "PLIN"] as const;
 export type PaymentMethod = (typeof METHODS)[number];
 export const MAX_SPOTS = 10;
 
+const operationNumber = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" }));
+/** Monto leído de la captura. El servidor exige que sea igual al total. */
+const receiptAmountCents = z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" });
+
 export const checkoutSchema = z
   .object({
     fullName: text(3, 80, "Tu nombre"),
@@ -131,13 +139,8 @@ export const checkoutSchema = z
     spots: z.coerce.number().int().min(1, { error: "Mínimo 1 cupo" }).max(MAX_SPOTS, { error: `Máximo ${MAX_SPOTS} cupos por pago` }),
     guests: z.array(z.string().trim().max(60, { error: "Máximo 60 caracteres" })).max(MAX_SPOTS - 1).default([]),
     method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
-    operationNumber: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
-      .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" })),
-    // Monto leído de la captura. El servidor exige que sea igual a precio × cupos.
-    receiptAmountCents: z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" }),
+    operationNumber,
+    receiptAmountCents,
     acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
   })
   .superRefine((v, ctx) => {
@@ -172,6 +175,55 @@ export const profileSchema = z
   })
   .refine((v) => !!v.yapePhone || !!v.plinPhone, { path: ["yapePhone"], error: "Registra al menos Yape o Plin" })
   .refine((v) => !!v.holderName, { path: ["holderName"], error: "Escribe el nombre del titular que verá el participante" });
+
+// --- Cuenta con correo y contraseña ---------------------------------------------------------
+
+export const MIN_PASSWORD = 10;
+const email = z.string({ error: "Escribe tu correo" }).trim().toLowerCase().max(254).pipe(z.email({ error: "Escribe un correo válido" }));
+const COMMON = /^(1234567890|0123456789|qwertyuiop|password\d*|contrase(ñ|n)a\d*|altoque\d*|(.)\3+)$/i;
+const newPassword = z
+  .string({ error: "Escribe una contraseña" })
+  .min(MIN_PASSWORD, { error: `Mínimo ${MIN_PASSWORD} caracteres` })
+  .max(128, { error: "Máximo 128 caracteres" })
+  .refine((v) => !COMMON.test(v), { error: "Es muy fácil de adivinar. Prueba con 3 palabras que solo tú asocies" });
+
+export const emailSchema = z.object({ email });
+export const loginSchema = z.object({ email, password: z.string({ error: "Escribe tu contraseña" }).min(1, { error: "Escribe tu contraseña" }).max(128) });
+export const signUpSchema = z.object({ name: text(2, 80, "Tu nombre"), email, password: newPassword }).refine((v) => !v.password.toLowerCase().includes(v.email.split("@")[0]!), {
+  path: ["password"],
+  error: "No uses tu correo como contraseña",
+});
+export const resetSchema = z.object({ token: z.string().min(8).max(500), ref: z.string().max(1000).optional(), password: newPassword });
+
+// --- Planes de Al Toque -----------------------------------------------------------------------
+
+export const PLANS = ["MONTH", "EVENT", "TOURNAMENT"] as const;
+export type Plan = (typeof PLANS)[number];
+export const PLAN_LABELS: Record<Plan, string> = { MONTH: "Plan mensual", EVENT: "Pase por evento", TOURNAMENT: "Pase por torneo" };
+
+export const planPaymentSchema = z.object({
+  plan: z.enum(PLANS, { error: "Elige un plan" }),
+  method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
+  operationNumber,
+  receiptAmountCents,
+});
+
+const planPrice = z
+  .string()
+  .trim()
+  .refine((v) => parseMoneyToCents(v) >= 100 && parseMoneyToCents(v) <= 100_000, { error: "Entre S/ 1 y S/ 1,000" });
+
+export const settingsSchema = z
+  .object({
+    holderName: optionalText(80, "El titular"),
+    yapePhone: optionalPhone,
+    plinPhone: optionalPhone,
+    priceMonth: planPrice,
+    priceEvent: planPrice,
+    priceTournament: planPrice,
+  })
+  .refine((v) => !!v.yapePhone || !!v.plinPhone, { path: ["yapePhone"], error: "Registra al menos Yape o Plin" })
+  .refine((v) => !!v.holderName, { path: ["holderName"], error: "Escribe el nombre del titular que verán al pagar" });
 
 // --- Torneos ----------------------------------------------------------------------------
 

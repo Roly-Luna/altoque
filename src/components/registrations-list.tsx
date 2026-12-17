@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ClipboardList, ImageIcon, X } from "lucide-react";
+import { Check, ClipboardList, ImageIcon, Inbox, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { DOC_LABELS } from "@/lib/validators";
-import { Dialog } from "./dialog";
-import { Alert, Button, Input, StatusBadge, cn } from "./ui";
+import { ReceiptDialog, RejectDialog } from "./review-dialogs";
+import { toast } from "./toast";
+import { Alert, Button, EmptyState, StatusBadge, cn } from "./ui";
 
 export interface RegistrationItem {
   id: string;
@@ -34,8 +35,6 @@ const FILTERS = [
 ] as const;
 type Filter = (typeof FILTERS)[number]["key"];
 
-const QUICK_REASONS = ["No llegó el pago", "Monto incorrecto", "Número de operación no coincide"];
-
 const time = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function RegistrationsList({ registrations, eventName }: { registrations: RegistrationItem[]; eventName: string }) {
@@ -44,7 +43,6 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
   const [filter, setFilter] = useState<Filter>(pending > 0 ? "PENDING" : "ALL");
   const [receiptFor, setReceiptFor] = useState<RegistrationItem | null>(null);
   const [rejecting, setRejecting] = useState<RegistrationItem | null>(null);
-  const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -58,7 +56,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
       await api(`/api/panel/registrations/${r.id}/review`, { json: { decision, reason: why } });
       setRejecting(null);
       setReceiptFor(null);
-      setReason("");
+      toast(decision === "approve" ? `Pago de ${r.payer_name.split(" ")[0]} aprobado` : "Pago rechazado");
       router.refresh();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo guardar.");
@@ -84,7 +82,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Pagos</h2>
+        <h2 className="text-xl font-bold">Pagos</h2>
         {registrations.length > 0 && (
           <Button variant="ghost" size="sm" onClick={copyNames}>
             <ClipboardList className="size-4" aria-hidden /> {copied ? "Lista copiada" : "Copiar lista"}
@@ -92,7 +90,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
         )}
       </div>
 
-      <div className="flex gap-1 overflow-x-auto" role="tablist">
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1" role="tablist">
         {FILTERS.map((f) => {
           const count = f.key === "ALL" ? registrations.length : registrations.filter((r) => r.status === f.key).length;
           return (
@@ -102,7 +100,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
               aria-selected={filter === f.key}
               onClick={() => setFilter(f.key)}
               className={cn(
-                "shrink-0 rounded-full px-3 py-1 text-sm font-medium",
+                "shrink-0 rounded-full px-4 py-2 text-sm font-bold transition",
                 filter === f.key ? "bg-fg text-bg" : "bg-muted text-muted-fg hover:text-fg",
               )}
             >
@@ -112,19 +110,21 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
         })}
       </div>
 
-      {error && <Alert tone="bad">{error}</Alert>}
+      {error && !receiptFor && !rejecting && <Alert tone="bad">{error}</Alert>}
 
       {shown.length === 0 ? (
-        <p className="rounded-xl border p-6 text-center text-sm text-muted-fg">
-          {registrations.length === 0 ? "Aún no hay pagos. Comparte el link del evento." : "Nada por aquí."}
-        </p>
+        <EmptyState
+          icon={Inbox}
+          title={registrations.length === 0 ? "Aún no hay pagos" : "Nada por aquí"}
+          text={registrations.length === 0 ? "Comparte el link del evento: cuando alguien pague, aparecerá aquí con su captura." : "No hay pagos con este estado."}
+        />
       ) : (
-        <ul className="space-y-2">
+        <ul className="stagger space-y-3">
           {shown.map((r) => (
-            <li key={r.id} className="rounded-xl border p-3">
+            <li key={r.id} className="surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-medium">
+                  <p className="text-lg font-bold leading-tight">
                     {r.payer_name}
                     {r.spots > 1 && <span className="text-muted-fg"> +{r.spots - 1}</span>}
                   </p>
@@ -134,11 +134,11 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold tabular">{formatMoney(r.amount_cents)}</p>
+                  <p className="font-display mb-1 text-lg font-extrabold tabular">{formatMoney(r.amount_cents)}</p>
                   <StatusBadge status={r.status} />
                 </div>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted px-3 py-2 text-sm">
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted px-4 py-2.5 text-sm">
                 <span className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : "text-[#0089ab] dark:text-[#5fd3f0]")}>
                   {r.method === "YAPE" ? "Yape" : "Plin"}
                 </span>
@@ -154,10 +154,10 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
               {r.status === "REJECTED" && r.reject_reason && <p className="mt-2 text-sm text-bad">Motivo: {r.reject_reason}</p>}
               {r.status === "PENDING" && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setRejecting(r)} disabled={busy === r.id}>
+                  <Button variant="outline" onClick={() => setRejecting(r)} disabled={busy === r.id}>
                     <X className="size-4" aria-hidden /> Rechazar
                   </Button>
-                  <Button size="sm" onClick={() => review(r, "approve")} loading={busy === r.id}>
+                  <Button onClick={() => review(r, "approve")} loading={busy === r.id}>
                     <Check className="size-4" aria-hidden /> Aprobar
                   </Button>
                 </div>
@@ -168,42 +168,28 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
       )}
 
       {receiptFor && (
-        <Dialog onClose={() => setReceiptFor(null)} title={`Captura de ${receiptFor.payer_name}`}>
-          <p className="text-sm">
-            Busca en tu {receiptFor.method === "YAPE" ? "Yape" : "Plin"} la operación <strong className="font-mono">{receiptFor.operation_number}</strong> por{" "}
-            <strong>{formatMoney(receiptFor.amount_cents)}</strong>.
-          </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/panel/registrations/${receiptFor.id}/receipt`} alt="Captura del pago" className="mt-3 max-h-[60dvh] w-full rounded-lg bg-muted object-contain" />
-          {receiptFor.status === "PENDING" && (
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <Button variant="outline" onClick={() => (setRejecting(receiptFor), setReceiptFor(null))}>
-                Rechazar
-              </Button>
-              <Button onClick={() => review(receiptFor, "approve")} loading={busy === receiptFor.id}>
-                Aprobar
-              </Button>
-            </div>
-          )}
-        </Dialog>
+        <ReceiptDialog
+          payment={reviewable(receiptFor)}
+          src={`/api/panel/registrations/${receiptFor.id}/receipt`}
+          busy={busy === receiptFor.id}
+          error={error}
+          onClose={() => setReceiptFor(null)}
+          onApprove={() => review(receiptFor, "approve")}
+          onReject={() => (setRejecting(receiptFor), setReceiptFor(null))}
+        />
       )}
-
       {rejecting && (
-        <Dialog onClose={() => setRejecting(null)} title={`Rechazar pago de ${rejecting.payer_name}`}>
-          <p className="text-sm text-muted-fg">El participante verá el motivo y sus cupos quedarán libres.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {QUICK_REASONS.map((q) => (
-              <button key={q} onClick={() => setReason(q)} className={cn("rounded-full border px-3 py-1 text-sm", reason === q && "border-fg")}>
-                {q}
-              </button>
-            ))}
-          </div>
-          <Input className="mt-3" aria-label="Motivo" placeholder="Motivo" maxLength={160} value={reason} onChange={(e) => setReason(e.target.value)} />
-          <Button variant="danger" className="mt-4 w-full" disabled={!reason.trim()} loading={busy === rejecting.id} onClick={() => review(rejecting, "reject", reason.trim())}>
-            Rechazar pago
-          </Button>
-        </Dialog>
+        <RejectDialog
+          payment={reviewable(rejecting)}
+          text="El participante verá el motivo y sus cupos quedarán libres."
+          busy={busy === rejecting.id}
+          error={error}
+          onClose={() => setRejecting(null)}
+          onReject={(reason) => review(rejecting, "reject", reason)}
+        />
       )}
     </section>
   );
 }
+
+const reviewable = (r: RegistrationItem) => ({ ...r, payer: r.payer_name, pending: r.status === "PENDING" });

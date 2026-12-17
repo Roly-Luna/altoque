@@ -8,8 +8,8 @@ export default function TermsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-2xl px-4 py-10 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 text-[15px] leading-relaxed">
-        <h1 className="text-2xl font-bold tracking-tight">Términos, condiciones y privacidad</h1>
+      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 leading-relaxed">
+        <h1 className="text-4xl font-extrabold">Términos, condiciones y privacidad</h1>
         <p className="text-muted-fg">Última actualización: diciembre de 2026.</p>
 
         <h2>1. Qué es Al Toque</h2>
@@ -34,7 +34,9 @@ export default function TermsPage() {
         <h2>3. Datos que guardamos y para qué</h2>
         <ul>
           <li>Participantes: nombre, tipo y número de documento, nombres de invitados, medio de pago, número de operación y la captura del pago. Se usan solo para validar el pago y la lista del partido.</li>
-          <li>Organizadores: nombre y correo de su cuenta de Google, y los números de Yape/Plin y QR que decidan publicar.</li>
+          <li>Organizadores: nombre, correo y los números de Yape/Plin y QR que decidan publicar.</li>
+          <li>Si usas contraseña, se guarda solo como un hash irreversible: nadie puede leerla, tampoco nosotros.</li>
+          <li>Capturas con las que un organizador paga su plan: se eliminan 60 días después de revisarlas.</li>
           <li>Las capturas de pago se eliminan 7 días después del evento. El registro del pago se conserva como respaldo.</li>
           <li>Solo quien organiza el evento puede ver los documentos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
           <li>No vendemos ni compartimos tus datos con terceros.</li>
@@ -48,11 +50,20 @@ export default function TermsPage() {
 
         <h2>5. Organizadores</h2>
         <p>
-          La cuenta se crea con Google y es personal. Los nuevos organizadores tienen 1 mes de prueba gratuita. Quien organiza es
+          La cuenta es personal y se crea con Google o con correo y contraseña; hay que confirmar el correo. Quien organiza es
           responsable de la realización del evento y de la atención a sus participantes.
         </p>
 
-        <h2>6. Tus derechos</h2>
+        <h2>6. Planes de Al Toque</h2>
+        <ul>
+          <li>El primer mes es gratis y no pide tarjeta. Los precios vigentes están en la página de Precios.</li>
+          <li>Después, para crear eventos o torneos se paga un plan mensual o un pase por Yape o Plin. No hay cobros automáticos.</li>
+          <li>El plan se activa cuando confirmamos a mano que el pago llegó. Si no llegó, se rechaza y se indica el motivo.</li>
+          <li>Al vencer el plan, los eventos y torneos ya creados siguen funcionando.</li>
+          <li>Un pase se devuelve como pase si eliminas el evento o torneo antes de que empiece.</li>
+        </ul>
+
+        <h2>7. Tus derechos</h2>
         <p>
           Puedes pedir el acceso, la corrección o la eliminación de tus datos personales (Ley N.º 29733) escribiendo a quien
           organizó tu evento o a Al Toque.
