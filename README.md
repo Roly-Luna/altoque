@@ -95,9 +95,24 @@ npm run build:amplify    # mismo build que Amplify → .amplify/
 | `dev` (y `qa`) | entorno `preview` | propia de la rama |
 | `main` | entorno `production` | propia de producción |
 
-Cada deploy aplica los archivos nuevos de `migrations/`. No edites una migración ya desplegada: crea otra.
+Cada deploy aplica los archivos nuevos de `migrations/`. No edites, renombres ni borres una migración ya aplicada: el despliegue se detiene. Para cambiar algo, crea otra con fecha posterior.
 
 Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → merge a `main` (producción).
+
+> **`dev` tiene otra versión de las cuentas.** No la unas con `main` hasta actualizarla con lo que hay en `main`.
+
+### Si algo no sale bien al desplegar
+
+| Qué pasa | Qué hacer |
+|---|---|
+| `already-applied migration … is missing` | A la rama le falta una migración que esa base ya aplicó. Recupera el archivo con el mismo nombre y contenido. |
+| *Create deployment* falla en `preview` sin dar motivo | Sube un commit a la rama: preview se despliega solo con cada push. |
+| Se ve el diseño antiguo | Recarga con Cmd + Shift + R. El navegador guarda la portada y `/ayuda` hasta 1 hora. |
+| Cambiaste una variable y no hace efecto | Falta un despliegue nuevo. Revisa `/api/health`. |
+| Hay que volver atrás | *Instant rollback* recupera la web, pero no deshace los cambios de la base de datos. |
+| La base no responde tras días sin uso | En el plan Basic se pausa a los 7 días de inactividad. Reactívala con `aws amplifygen3 backend resume`. |
+
+Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_accounts`) debe registrarse otra vez con el mismo correo y confirmarlo: conserva sus eventos.
 
 ### Configurar Amplify (una sola vez)
 
