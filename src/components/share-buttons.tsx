@@ -6,16 +6,17 @@ import { CopyLinkButton } from "./copy-link-button";
 
 export function ShareButtons({ url, text }: { url: string; text: string }) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-muted p-3 sm:flex-row sm:items-center">
-      <p className="min-w-0 flex-1 truncate font-mono text-sm" title={url}>
+    <div className="space-y-3 rounded-3xl bg-lime p-5 text-lime-fg">
+      <p className="font-display text-lg font-bold">Comparte el link con tu grupo</p>
+      <p className="truncate rounded-xl bg-white/60 px-3 py-2 font-mono text-sm" title={url}>
         {url.replace(/^https?:\/\//, "")}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 [&>button]:border-lime-fg/40 [&>button]:bg-transparent [&>button]:text-lime-fg [&>button:hover]:bg-white/50">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(text)}`}
           target="_blank"
           rel="noreferrer"
-          className={buttonClasses("primary", "sm", "bg-[#1f9d55] hover:bg-[#1a8a4a]")}
+          className={buttonClasses("primary", "sm", "bg-[#0b5d3b] text-white hover:bg-[#0e7049]")}
         >
           <MessageCircle className="size-4" aria-hidden /> WhatsApp
         </a>

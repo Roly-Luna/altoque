@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Pencil, Repeat2 } from "lucide-react";
+import { ExternalLink, Pencil, Repeat2 } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { getOwnedTournament, planFor } from "@/server/tournaments";
 import { isAppError } from "@/server/errors";
@@ -10,7 +9,7 @@ import { Fixture } from "@/components/fixture";
 import { ShareButtons } from "@/components/share-buttons";
 import { StandingsTable } from "@/components/standings-table";
 import { TeamsManager } from "@/components/teams-manager";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, PageHeader } from "@/components/ui";
 import { formatCourt, formatDay, formatTime, formatTimeRange } from "@/lib/format";
 import { matchStart } from "@/lib/tournament";
 
@@ -27,18 +26,20 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="space-y-6">
-      <Link href="/panel/torneos" className="inline-flex items-center gap-1 text-sm text-muted-fg hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden /> Torneos
-      </Link>
-      <header className="space-y-1">
-        <h1 className="text-xl font-bold">{t.name}</h1>
-        <p className="text-sm text-muted-fg">
-          {formatDay(t.starts_at)} · {formatTimeRange(t.starts_at, t.ends_at)} · {place}
-        </p>
-        <p className="text-sm text-muted-fg">
-          {t.legs === 1 ? "Solo ida" : "Ida y vuelta"} · {plan.matches} partidos de {plan.minutes} min · {t.break_minutes} min de descanso · cada equipo juega {plan.matchesPerTeam}
-        </p>
-      </header>
+      <PageHeader
+        back={{ href: "/panel/torneos", label: "Torneos" }}
+        title={t.name}
+        text={
+          <>
+            <p>
+              {formatDay(t.starts_at)}, {formatTimeRange(t.starts_at, t.ends_at)} · {place}
+            </p>
+            <p>
+              {t.legs === 1 ? "Solo ida" : "Ida y vuelta"}: {plan.matches} partidos de {plan.minutes} min, {t.break_minutes} min de descanso. Cada equipo juega {plan.matchesPerTeam}.
+            </p>
+          </>
+        }
+      />
       <ShareButtons url={url} text={text} />
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={`/t/${t.slug}`} variant="outline" size="sm" target="_blank">
@@ -52,15 +53,19 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
         </ButtonLink>
         <DeleteTournament id={t.id} name={t.name} />
       </div>
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-8">
       <section className="space-y-3">
-        <h2 className="font-semibold">Tabla de posiciones</h2>
+        <h2 className="text-xl font-bold">Tabla de posiciones</h2>
         <StandingsTable teams={teams} matches={matches} />
       </section>
-      <section className="space-y-3">
-        <h2 className="font-semibold">Partidos</h2>
+      <TeamsManager tournamentId={t.id} teams={teams} hasResults={matches.some((m) => m.home_goals !== null)} />
+      </div>
+      <section className="min-w-0 space-y-3">
+        <h2 className="text-xl font-bold">Partidos</h2>
         <Fixture matches={matches} teams={teams} times={times} showLegs={t.legs === 2} editable />
       </section>
-      <TeamsManager tournamentId={t.id} teams={teams} hasResults={matches.some((m) => m.home_goals !== null)} />
+      </div>
     </div>
   );
 }

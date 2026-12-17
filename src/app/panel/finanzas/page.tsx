@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Banknote, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Hourglass, Users } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { financeReport } from "@/server/finance";
 import { IncomeChart } from "@/components/income-chart";
-import { Card, StatusBadge, cn } from "@/components/ui";
+import { EmptyState, PageHeader, Stat, StatusBadge, cn } from "@/components/ui";
 import { addDays, formatCourt, formatDay, formatMoney, formatShortDay, formatTimeRange, limaDateTime, TIME_ZONE, toLimaParts } from "@/lib/format";
 import { PERIODS, type Period } from "@/lib/validators";
 
@@ -25,103 +25,112 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const noon = (d: string) => limaDateTime(d, "12:00");
   const title =
     period === "dia"
-      ? `${date === today ? "Hoy, " : ""}${formatDay(noon(date))}`
+      ? `${date === today ? "Hoy, " : ""}${date === today ? formatDay(noon(date)).toLowerCase() : formatDay(noon(date))}`
       : period === "semana"
         ? `${formatShortDay(noon(range.from))} – ${formatShortDay(noon(addDays(range.to, -1)))}`
         : monthName.format(noon(range.from));
   const href = (p: Period, d: string) => `/panel/finanzas?ver=${p}&fecha=${d}`;
-  const arrow = "rounded-lg border p-2 hover:bg-muted";
+  const arrow = "surface surface-link inline-flex size-11 items-center justify-center";
+
+  const yapeShare = totals.collected > 0 ? (totals.yape / totals.collected) * 100 : 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Finanzas</h1>
-        <nav aria-label="Periodo" className="flex rounded-lg bg-muted p-1">
+      <PageHeader title="Finanzas" text="Pagos aprobados, según la fecha del partido.">
+        <nav aria-label="Periodo" className="flex rounded-full bg-muted p-1">
           {PERIODS.map((p) => (
             <Link
               key={p}
               href={href(p, date)}
               aria-current={p === period ? "page" : undefined}
-              className={cn("rounded-md px-4 py-1 text-sm font-medium", p === period ? "bg-bg shadow-sm" : "text-muted-fg")}
+              className={cn("rounded-full px-5 py-2 text-sm font-bold transition", p === period ? "bg-card shadow-card" : "text-muted-fg hover:text-fg")}
             >
               {LABELS[p]}
             </Link>
           ))}
         </nav>
-      </div>
+      </PageHeader>
 
       <div className="flex items-center justify-between gap-3">
         <Link href={href(period, range.previous)} aria-label="Anterior" className={arrow}>
-          <ChevronLeft className="size-4" aria-hidden />
+          <ChevronLeft className="size-5" aria-hidden />
         </Link>
         <div className="text-center">
-          <p className="font-semibold first-letter:uppercase">{title}</p>
+          <p className="font-display text-xl font-bold first-letter:uppercase">{title}</p>
           {!(today >= range.from && today < range.to) && (
-            <Link href={href(period, today)} className="text-sm text-primary underline">
+            <Link href={href(period, today)} className="text-sm font-semibold text-primary underline">
               Volver a hoy
             </Link>
           )}
         </div>
         <Link href={href(period, range.next)} aria-label="Siguiente" className={arrow}>
-          <ChevronRight className="size-4" aria-hidden />
+          <ChevronRight className="size-5" aria-hidden />
         </Link>
       </div>
 
-      <section aria-label="Totales" className="space-y-2">
-        <Card>
-          <p className="text-sm text-muted-fg">Cobrado</p>
-          <p className="text-3xl font-bold">{formatMoney(totals.collected)}</p>
-          <p className="mt-1 text-sm text-muted-fg">
-            Yape {formatMoney(totals.yape)} · Plin {formatMoney(totals.plin)}
-          </p>
-        </Card>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            ["Por validar", formatMoney(totals.pending)],
-            ["Jugadores", totals.players],
-            ["Eventos", events.length],
-          ].map(([label, value]) => (
-            <Card key={label} className="p-3">
-              <p className="text-lg font-bold">{value}</p>
-              <p className="text-xs text-muted-fg">{label}</p>
-            </Card>
-          ))}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="space-y-4">
+          <section aria-label="Totales" className="space-y-4">
+            <div className="pitch rounded-3xl p-6">
+              <p className="flex items-center gap-2 font-semibold text-white/90">
+                <Banknote className="size-5" aria-hidden /> Cobrado
+              </p>
+              <p className="font-display mt-1 text-5xl font-extrabold tabular">{formatMoney(totals.collected)}</p>
+              {totals.collected > 0 && (
+                <div className="mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+                  {totals.yape > 0 && <span className="bg-lime" style={{ width: `${yapeShare}%` }} />}
+                  {totals.plin > 0 && <span className="flex-1 bg-[#8fdcff]" />}
+                </div>
+              )}
+              <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold tabular">
+                <span className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-lime" aria-hidden /> Yape {formatMoney(totals.yape)}
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="size-2.5 rounded-full bg-[#8fdcff]" aria-hidden /> Plin {formatMoney(totals.plin)}
+                </span>
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <Stat icon={Hourglass} label="Por validar" value={formatMoney(totals.pending)} tone="sun" className="sm:flex-col sm:items-start sm:p-4" />
+              <Stat icon={Users} label="Jugadores" value={totals.players} className="sm:flex-col sm:items-start sm:p-4" />
+              <Stat icon={CalendarDays} label="Eventos" value={events.length} tone="sky" className="sm:flex-col sm:items-start sm:p-4" />
+            </div>
+          </section>
+          {period !== "dia" && totals.collected > 0 && <IncomeChart key={range.from + period} days={days} />}
         </div>
-      </section>
 
-      {period !== "dia" && totals.collected > 0 && <IncomeChart key={range.from + period} days={days} />}
-
-      <section className="space-y-2">
-        <h2 className="font-semibold">Por evento</h2>
-        {events.length === 0 ? (
-          <Card className="text-center text-sm text-muted-fg">No hay eventos en estas fechas.</Card>
-        ) : (
-          <ul className="divide-y rounded-xl border">
-            {events.map((e) => (
-              <li key={e.id}>
-                <Link href={`/panel/eventos/${e.id}`} className="flex items-center gap-3 p-3 hover:bg-muted">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold tabular">
-                      {period !== "dia" && `${formatShortDay(e.starts_at)} · `}
-                      {formatTimeRange(e.starts_at, e.ends_at)}
-                    </p>
-                    <p className="truncate text-sm">{e.name}</p>
-                    <p className="truncate text-xs text-muted-fg">
-                      {[e.venue, formatCourt(e.field_label, e.court_label), `${e.players}/${e.capacity} jugadores pagados`].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-semibold tabular">{formatMoney(e.yape_cents + e.plin_cents)}</p>
-                    {e.pending_cents > 0 && <p className="text-xs text-warn">+{formatMoney(e.pending_cents)} por validar</p>}
-                    {e.status === "CANCELED" && <StatusBadge status="CANCELED" />}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <p className="text-xs text-muted-fg">Cuenta los pagos aprobados, según la fecha del partido.</p>
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">Por evento</h2>
+          {events.length === 0 ? (
+            <EmptyState icon={CalendarX2} tone="sky" title="Sin eventos en estas fechas" text="Cambia de fecha con las flechas o mira la semana completa." />
+          ) : (
+            <ul className="surface divide-y overflow-hidden">
+              {events.map((e) => (
+                <li key={e.id}>
+                  <Link href={`/panel/eventos/${e.id}`} className="flex items-center gap-3 p-4 transition hover:bg-muted">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold tabular text-primary">
+                        {period !== "dia" && `${formatShortDay(e.starts_at)} · `}
+                        {formatTimeRange(e.starts_at, e.ends_at)}
+                      </p>
+                      <p className="truncate font-bold">{e.name}</p>
+                      <p className="truncate text-sm text-muted-fg">
+                        {[e.venue, formatCourt(e.field_label, e.court_label), `${e.players}/${e.capacity} pagados`].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-display text-lg font-extrabold tabular">{formatMoney(e.yape_cents + e.plin_cents)}</p>
+                      {e.pending_cents > 0 && <p className="text-xs font-semibold text-warn">+{formatMoney(e.pending_cents)} por validar</p>}
+                      {e.status === "CANCELED" && <StatusBadge status="CANCELED" />}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -10,6 +10,17 @@ import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/form
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estado de tu pago", robots: { index: false } };
 
+const CONFETTI = ["#c8f536", "#2ee283", "#ffcf4a", "#6fd0ff", "#c5b0ff"];
+function Confetti() {
+  return (
+    <div className="confetti" aria-hidden>
+      {Array.from({ length: 22 }, (_, i) => (
+        <i key={i} style={{ left: `${(i * 37) % 100}%`, background: CONFETTI[i % CONFETTI.length], animationDelay: `${(i % 7) * 0.12}s` }} />
+      ))}
+    </div>
+  );
+}
+
 // Estado del pago para el participante (sin cuenta): se accede con el código único del link.
 export default async function PaymentStatusPage({ params }: { params: Promise<{ code: string }> }) {
   const payment = await getPaymentByCode((await params).code);
@@ -25,16 +36,15 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-lg px-4 py-10">
-        <div className={`flex items-center gap-3 rounded-xl p-4 ${view.tone}`}>
-          <view.icon className="size-7 shrink-0" aria-hidden />
-          <div>
-            <h1 className="text-lg font-bold">{view.title}</h1>
-            <p className="text-sm">{view.text}</p>
-          </div>
+      <main className="mx-auto max-w-xl px-4 py-10">
+        <div className={`relative overflow-hidden rounded-3xl p-8 text-center ${view.tone}`}>
+          {payment.status === "APPROVED" && <Confetti />}
+          <view.icon className="mx-auto size-16 animate-pop" aria-hidden />
+          <h1 className="mt-3 text-3xl font-extrabold">{view.title}</h1>
+          <p className="mx-auto mt-1 max-w-sm font-medium">{view.text}</p>
         </div>
 
-        <dl className="mt-6 divide-y rounded-xl border text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:p-3 [&_dt]:text-muted-fg [&_dd]:text-right [&_dd]:font-medium">
+        <dl className="surface mt-5 divide-y text-[15px] [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:px-5 [&>div]:py-3.5 [&_dt]:text-muted-fg [&_dd]:text-right [&_dd]:font-semibold">
           <div>
             <dt>Evento</dt>
             <dd>
@@ -71,7 +81,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
           </div>
           <div>
             <dt>Total</dt>
-            <dd className="text-base tabular">{formatMoney(payment.amount_cents)}</dd>
+            <dd className="font-display text-xl tabular">{formatMoney(payment.amount_cents)}</dd>
           </div>
           <div>
             <dt>Código</dt>

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { MapPin, Plus, Trophy, Users, X } from "lucide-react";
 import { api, ApiError, issuesToFields } from "@/lib/api";
 import { minutesBetween, toTimes } from "@/lib/format";
 import { MAX_TEAMS, planProblem, planTournament } from "@/lib/tournament";
 import { tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
 import { PlaceFields, type PlaceValues } from "./place-fields";
+import { FormError, FormSection } from "./form-section";
+import { toast } from "./toast";
 import { Alert, Button, Field, Input, cn } from "./ui";
 
 export interface TournamentFormValues extends PlaceValues {
@@ -65,6 +67,7 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
       const saved = tournamentId
         ? await api<{ id: string }>(`/api/panel/tournaments/${tournamentId}`, { method: "PATCH", json: body })
         : await api<{ id: string }>("/api/panel/tournaments", { json: body });
+      toast(tournamentId ? "Cambios guardados" : "¡Torneo creado!");
       router.push(`/panel/torneos/${saved.id}`);
       router.refresh();
     } catch (error) {
@@ -77,11 +80,10 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
   const teamError = errors.teams ?? Object.entries(errors).find(([k]) => k.startsWith("teams."))?.[1];
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-8">
+    <form onSubmit={submit} noValidate className="space-y-5">
       {!tournamentId && (
-        <fieldset className="space-y-3">
-          <legend className="text-base font-semibold">1. Equipos</legend>
-          <ul className="space-y-2">
+        <FormSection icon={Users} title="Equipos">
+          <ul className="grid gap-2 sm:grid-cols-2">
             {values.teams.map((team, i) => (
               <li key={i} className="flex gap-2">
                 <Input
@@ -106,20 +108,18 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
             </Button>
             <span className="text-sm text-muted-fg">Los logos se agregan después.</span>
           </div>
-        </fieldset>
+        </FormSection>
       )}
 
-      <fieldset className="space-y-4">
-        <legend className="text-base font-semibold">{tournamentId ? "Lugar y horario" : "2. Lugar y reserva"}</legend>
+      <FormSection icon={MapPin} tone="sky" title="Lugar y reserva">
         <Field label="Nombre del torneo" htmlFor="name" error={errors.name}>
           <Input id="name" placeholder="Copa de verano" value={values.name} onChange={set("name")} />
         </Field>
         <PlaceFields values={values} errors={errors} set={set} />
         <p className="text-sm text-muted-fg">Inicio y fin son los de tu reserva de cancha: los partidos se reparten dentro de ese tiempo.</p>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className="space-y-4">
-        <legend className="text-base font-semibold">{tournamentId ? "Formato" : "3. Formato"}</legend>
+      <FormSection icon={Trophy} tone="violet" title="Formato">
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Formato: todos contra todos">
           {([1, 2] as const).map((legs) => (
             <button
@@ -128,9 +128,9 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
               role="radio"
               aria-checked={values.legs === legs}
               onClick={() => patch({ legs })}
-              className={cn("rounded-xl border-2 p-3 text-left", values.legs === legs ? "border-primary bg-muted" : "border-border")}
+              className={cn("rounded-2xl border-2 p-4 text-left transition", values.legs === legs ? "border-primary bg-primary-soft" : "border-border hover:border-border-strong")}
             >
-              <span className="block font-semibold">{legs === 1 ? "Solo ida" : "Ida y vuelta"}</span>
+              <span className="block font-bold">{legs === 1 ? "Solo ida" : "Ida y vuelta"}</span>
               <span className="text-sm text-muted-fg">{legs === 1 ? "Cada cruce se juega una vez" : "Cada cruce se juega dos veces"}</span>
             </button>
           ))}
@@ -172,9 +172,9 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
               reserva.
             </Alert>
           ))}
-      </fieldset>
+      </FormSection>
 
-      {formError && <Alert tone="bad">{formError}</Alert>}
+      {formError && <FormError message={formError} />}
       <Button type="submit" size="lg" className="w-full" loading={saving} disabled={!!problem}>
         {tournamentId ? "Guardar cambios" : "Crear torneo"}
       </Button>

@@ -1,7 +1,7 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
 import { AppError, invalidState, notFound } from "./errors";
-import { assertActivePlan } from "./events";
+import { refundPass, requirePass } from "./plans";
 import { eventSlug } from "./ids";
 import { readImage } from "./images";
 import { assertUuid, parse } from "./validate";
@@ -120,20 +120,20 @@ export async function readLogo(file: FormDataEntryValue | null): Promise<Image |
 }
 
 export async function createTournament(organizer: Organizer, input: unknown) {
-  assertActivePlan(organizer);
   const data = parse(tournamentSchema, input);
   const { startsAt, endsAt } = toTimes(data.date, data.startTime, data.endTime);
   if (startsAt <= new Date()) throw new AppError("VALIDATION_ERROR", "La fecha y hora deben ser futuras.", { date: "Elige una fecha futura" });
   assertFits({ legs: data.legs, match_minutes: data.matchMinutes, break_minutes: data.breakMinutes, starts_at: startsAt, ends_at: endsAt }, data.teams.length);
   return uniqueTeamName(() =>
     transaction(async (client) => {
+      const usedCredit = await requirePass(client, organizer, "TOURNAMENT");
       const { rows } = await client.query<{ id: string; slug: string }>(
         `INSERT INTO tournaments (organizer_id, slug, name, venue, address, district, maps_url, field_label, court_label,
-                                  starts_at, ends_at, legs, match_minutes, break_minutes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, slug`,
+                                  starts_at, ends_at, legs, match_minutes, break_minutes, used_credit)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id, slug`,
         [
           organizer.id, eventSlug(data.name), data.name, data.venue, data.address, data.district, data.mapsUrl, data.fieldLabel,
-          data.courtLabel, startsAt, endsAt, data.legs, data.matchMinutes, data.breakMinutes,
+          data.courtLabel, startsAt, endsAt, data.legs, data.matchMinutes, data.breakMinutes, usedCredit,
         ],
       );
       const created = rows[0]!;
@@ -171,8 +171,14 @@ export async function updateTournament(organizerId: string, tournamentId: string
 
 export async function deleteTournament(organizerId: string, tournamentId: string) {
   assertUuid(tournamentId, "El torneo");
-  const rows = await query(`DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING id`, [tournamentId, organizerId]);
-  if (!rows.length) throw notFound("El torneo");
+  await transaction(async (client) => {
+    const { rows } = await client.query<{ refund: boolean }>(
+      `DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING used_credit AND starts_at > now() AS refund`,
+      [tournamentId, organizerId],
+    );
+    if (!rows.length) throw notFound("El torneo");
+    if (rows[0]!.refund) await refundPass(client, organizerId, "TOURNAMENT");
+  });
 }
 
 export async function addTeam(organizerId: string, tournamentId: string, rawName: unknown, logo?: Image) {

@@ -1,79 +1,52 @@
 @import "tailwindcss";
 
-/* Paleta Al Toque: verde cancha profundo + lima de acento. Tema claro u oscuro: lo elige la persona; por defecto, el del sistema. */
+/*
+ * Paleta Al Toque. El verde es la marca y la acción principal. Cada color de apoyo tiene UN significado,
+ * el mismo en toda la app, para reconocer las cosas sin leer:
+ *   sun (amarillo) = falta hacer algo · sky (azul) = dinero y finanzas · violet = torneos · bad (rojo) = error o cancelar.
+ * light-dark(claro, oscuro): el tema lo elige la persona (data-theme) o, si no eligió, su sistema.
+ */
 :root {
-  --bg: #ffffff;
-  --fg: #0d1f17;
-  --muted: #f3f6f4;
-  --muted-fg: #5a6b62;
-  --border: #e1e8e4;
-  --border-strong: #c7d3cc;
-  --primary: #0b5d3b;
-  --primary-hover: #0e7049;
-  --primary-fg: #ffffff;
-  --lime: #c6f432;
+  color-scheme: light dark;
+  --bg: light-dark(#f3faf5, #07150e);
+  --card: light-dark(#ffffff, #0f2319);
+  --fg: light-dark(#0a2015, #eefaf3);
+  --muted: light-dark(#e4f2e9, #183427);
+  --muted-fg: light-dark(#476053, #a9c9b8);
+  --border: light-dark(#d2e5d9, #265039);
+  --border-strong: light-dark(#9dbfab, #3f7a5a);
+  --primary: light-dark(#067a46, #2ee283);
+  --primary-hover: light-dark(#05643a, #5cf0a2);
+  --primary-fg: light-dark(#ffffff, #032313);
+  --primary-soft: light-dark(#cff5de, #0e4229);
+  --lime: #c8f536;
   --lime-fg: #0b3a25;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --warn: #8a4b06;
-  --warn-soft: #fef3c7;
-  --bad: #b91c1c;
-  --bad-soft: #fee2e2;
-  --overlay: rgb(13 31 23 / 0.5);
+  --ok: light-dark(#0a6b3d, #5df2a3);
+  --ok-soft: light-dark(#cff5de, #0e4229);
+  --warn: light-dark(#8a4700, #ffcf4a);
+  --warn-soft: light-dark(#ffeeb5, #443206);
+  --bad: light-dark(#b91c1c, #ff9c93);
+  --bad-soft: light-dark(#ffe1de, #4c1b1b);
+  --sky: light-dark(#075f94, #6fd0ff);
+  --sky-soft: light-dark(#d9f0ff, #0b3854);
+  --violet: light-dark(#5b21b6, #c5b0ff);
+  --violet-soft: light-dark(#ebe4ff, #34246a);
+  --overlay: light-dark(rgb(7 33 20 / 0.55), rgb(0 0 0 / 0.7));
+  --soft: 0 1px 3px light-dark(rgb(10 60 35 / 0.08), transparent);
+  --lift: 0 12px 28px -12px light-dark(rgb(6 90 50 / 0.35), rgb(0 0 0 / 0.8));
+}
+:root[data-theme="light"] {
   color-scheme: light;
 }
-
-/* Tema oscuro: elegido por la persona (data-theme="dark") o, si no eligió, según el sistema. */
 :root[data-theme="dark"] {
-  --bg: #0e1512;
-  --fg: #e6eee9;
-  --muted: #151e1a;
-  --muted-fg: #97a89e;
-  --border: #25312b;
-  --border-strong: #36453d;
-  --primary: #13804f;
-  --primary-hover: #18965e;
-  --primary-fg: #ffffff;
-  --lime: #c6f432;
-  --lime-fg: #0b3a25;
-  --ok: #4ade80;
-  --ok-soft: #12301f;
-  --warn: #fbbf24;
-  --warn-soft: #33270b;
-  --bad: #f87171;
-  --bad-soft: #3a1717;
-  --overlay: rgb(0 0 0 / 0.65);
   color-scheme: dark;
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0e1512;
-    --fg: #e6eee9;
-    --muted: #151e1a;
-    --muted-fg: #97a89e;
-    --border: #25312b;
-    --border-strong: #36453d;
-    --primary: #13804f;
-    --primary-hover: #18965e;
-    --primary-fg: #ffffff;
-    --lime: #c6f432;
-    --lime-fg: #0b3a25;
-    --ok: #4ade80;
-    --ok-soft: #12301f;
-    --warn: #fbbf24;
-    --warn-soft: #33270b;
-    --bad: #f87171;
-    --bad-soft: #3a1717;
-    --overlay: rgb(0 0 0 / 0.65);
-    color-scheme: dark;
-  }
-}
-
 @theme inline {
   --color-bg: var(--bg);
+  --color-card: var(--card);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-muted-fg: var(--muted-fg);
@@ -82,6 +55,7 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-fg: var(--primary-fg);
+  --color-primary-soft: var(--primary-soft);
   --color-lime: var(--lime);
   --color-lime-fg: var(--lime-fg);
   --color-ok: var(--ok);
@@ -90,12 +64,54 @@
   --color-warn-soft: var(--warn-soft);
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --shadow-card: var(--soft);
+  --shadow-lift: var(--lift);
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  --animate-bounce-ball: bounce-ball 1.5s cubic-bezier(0.5, 0, 0.6, 1) infinite;
+  --animate-grow-x: grow-x 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-grow-y: grow-y 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-sheet: sheet 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-fade: fade 0.2s ease-out;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.8); }
+  }
+  @keyframes bounce-ball {
+    0%, 100% { transform: translateY(0) scale(1.06, 0.94) rotate(0deg); }
+    50% { transform: translateY(-26px) scale(1) rotate(120deg); }
+  }
+  @keyframes grow-x {
+    from { transform: scaleX(0); }
+  }
+  @keyframes grow-y {
+    from { transform: scaleY(0); }
+  }
+  @keyframes sheet {
+    from { opacity: 0; transform: translateY(28px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
 }
 
 @layer base {
   * {
     border-color: var(--border);
+  }
+  html {
+    scroll-padding-top: 5rem; /* la cabecera es fija */
+    -webkit-text-size-adjust: 100%;
   }
   body {
     background: var(--bg);
@@ -103,27 +119,101 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  h1,
+  h2,
+  h3,
+  legend {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
   :focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 3px solid var(--primary);
     outline-offset: 2px;
   }
+  ::selection {
+    background: var(--lime);
+    color: var(--lime-fg);
+  }
+}
+
+@layer components {
+  /* Superficie base de toda la app. */
+  .surface {
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    background: var(--card);
+    box-shadow: var(--soft);
+  }
+  /* Superficie que se puede tocar: se eleva al pasar el mouse. */
+  .surface-link {
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .surface-link:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-strong);
+    box-shadow: var(--lift);
+  }
+  .surface-link:active {
+    transform: translateY(0) scale(0.99);
+  }
+  /* Franjas de césped, para portadas y bienvenidas. */
+  .pitch {
+    background-color: #056b3d;
+    background-image: repeating-linear-gradient(100deg, rgb(255 255 255 / 0.055) 0 56px, transparent 56px 112px);
+    color: #fff;
+  }
+  /* Los hijos directos entran uno tras otro. */
+  .stagger > * {
+    animation: var(--animate-rise);
+  }
+  .stagger > :nth-child(2) { animation-delay: 50ms; }
+  .stagger > :nth-child(3) { animation-delay: 100ms; }
+  .stagger > :nth-child(4) { animation-delay: 150ms; }
+  .stagger > :nth-child(5) { animation-delay: 200ms; }
+  .stagger > :nth-child(n + 6) { animation-delay: 240ms; }
 }
 
 @layer utilities {
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 
-dialog::backdrop {
-  background: var(--overlay);
+.confetti i {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: confetti 1.9s ease-in forwards;
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  100% { opacity: 0; transform: translateY(260px) rotate(540deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .confetti {
+    display: none;
   }
 }
