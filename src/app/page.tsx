@@ -1,4 +1,4 @@
-import { CalendarPlus, Check, CheckCircle2, ChartColumn, Link2, MapPin, Repeat2, ScanText, ShieldCheck, Trophy, Wallet } from "lucide-react";
+import { CalendarPlus, Check, CheckCircle2, ChartColumn, Link2, ListChecks, Mail, MapPin, Radio, Repeat2, ScanText, ShieldCheck, Shuffle, UserPlus, Users, Wallet } from "lucide-react";
 import { ButtonLink, IconTile } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 
@@ -6,16 +6,25 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell";
 export const dynamic = "force-static";
 
 const STEPS = [
-  { icon: CalendarPlus, tone: "green", title: "Crea tu pichanga", text: "Cancha, hora, precio y cupos. La próxima semana la repites con un toque." },
-  { icon: Link2, tone: "sky", title: "Comparte el link", text: "Mándalo al grupo de WhatsApp. Nadie tiene que crear cuenta." },
-  { icon: Wallet, tone: "violet", title: "Te pagan por Yape o Plin", text: "Directo a tu número. Suben su captura y se lee sola." },
-  { icon: ShieldCheck, tone: "sun", title: "Confirma y a jugar", text: "Revisas que el dinero llegó y apruebas. Ya sabes quién va." },
+  { icon: CalendarPlus, tone: "green", title: "Crea tu partido", text: "Cancha, hora, precio, cupos y equipos. Si hay dron o fotos, lo marcas." },
+  { icon: Link2, tone: "sky", title: "Comparte el link", text: "Te damos el mensaje listo para el grupo de WhatsApp. Nadie crea cuenta." },
+  { icon: Wallet, tone: "violet", title: "Te pagan por Yape o Plin", text: "Directo a tu número. Suben su captura y se lee sola: monto y operación." },
+  { icon: ShieldCheck, tone: "sun", title: "Confirmas y listo", text: "Revisas que te llegó y apruebas. La lista con arqueros se arma sola." },
 ] as const;
 
 const EXTRAS = [
-  { icon: Repeat2, tone: "green", title: "Repite sin volver a escribir", text: "Copia el partido anterior con su cancha, precio y foto." },
-  { icon: Trophy, tone: "violet", title: "Torneos que se arman solos", text: "Pones los equipos y tu reserva; salen el calendario y la tabla." },
-  { icon: ChartColumn, tone: "sky", title: "Cuánto ganaste, sin Excel", text: "Lo cobrado por día, semana o mes, separado por Yape y Plin." },
+  { icon: ListChecks, tone: "green", title: "La lista se arma sola", text: "Quién pagó ✅, quién falta ⏳ y quién va al arco 🧤. La mandas al grupo con un toque." },
+  { icon: UserPlus, tone: "sky", title: "¿Te pagaron en efectivo?", text: "Agregas al jugador a mano y entra a la lista como pagado." },
+  { icon: Shuffle, tone: "violet", title: "Equipos con nombre o sorteados", text: "Pon 2, 3 o más equipos. Si un equipo ya pagó completo, reservas sus cupos." },
+  { icon: Radio, tone: "bad", title: "Torneos con marcador en vivo", text: "Anotas cada gol desde tu celular y todos lo ven al instante, con la tabla." },
+  { icon: Repeat2, tone: "green", title: "Repite sin volver a escribir", text: "Copia el partido de la semana pasada con su cancha, precio y equipos." },
+  { icon: ChartColumn, tone: "sky", title: "Cuánto ganaste, sin Excel", text: "Lo cobrado por día, semana o mes, separado por Yape, Plin y efectivo." },
+] as const;
+
+const PLAYERS = [
+  { icon: Users, title: "Sin crear cuenta", text: "Entras al link, pones tu nombre y pagas." },
+  { icon: Mail, title: "Te avisamos por correo", text: "Cuando confirman tu pago, con la lista de quiénes van." },
+  { icon: ListChecks, title: "Ves quiénes van", text: "La lista del partido, con arqueros y rivales." },
 ] as const;
 
 export default function HomePage() {
@@ -23,7 +32,8 @@ export default function HomePage() {
     <>
       <SiteHeader action={<ButtonLink href="/ingresar" size="sm" className="ml-1">Ingresar</ButtonLink>} />
       <main>
-        <section className="pitch overflow-hidden">
+        <section className="pitch-live overflow-hidden">
+          <FieldLines />
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:py-24">
             <div className="stagger text-center lg:text-left">
               <h1 className="text-5xl font-extrabold leading-[1.02] text-balance sm:text-6xl lg:text-7xl">
@@ -40,7 +50,7 @@ export default function HomePage() {
                   Buscar un partido
                 </ButtonLink>
               </div>
-              <p className="mt-4 text-sm text-white/85">Primer mes gratis, sin tarjeta.</p>
+              <p className="mt-4 text-sm text-white/85">Prueba gratis, sin tarjeta.</p>
             </div>
             <Phone />
           </div>
@@ -51,9 +61,10 @@ export default function HomePage() {
             <h2 id="como" className="text-3xl font-extrabold sm:text-4xl">
               Así funciona
             </h2>
-            <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mt-2 text-lg text-muted-fg">Cuatro pasos y te olvidas de perseguir pagos.</p>
+            <ol className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
-                <li key={step.title} className="surface p-6">
+                <li key={step.title} className="surface surface-link p-6">
                   <div className="flex items-center justify-between">
                     <IconTile icon={step.icon} tone={step.tone} />
                     <span className="font-display text-4xl font-extrabold text-border-strong" aria-hidden>
@@ -67,32 +78,82 @@ export default function HomePage() {
             </ol>
           </section>
 
-          <section aria-labelledby="extras" className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-center">
-            <div>
-              <h2 id="extras" className="text-3xl font-extrabold text-balance sm:text-4xl">
-                Menos trabajo cada semana
-              </h2>
-              <p className="mt-3 text-lg text-muted-fg">Lo que antes hacías entre el chat, la libreta y la calculadora.</p>
-              <ButtonLink href="/precios" variant="outline" className="mt-6">
+          <section aria-labelledby="extras">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 id="extras" className="text-3xl font-extrabold text-balance sm:text-4xl">
+                  Menos trabajo cada semana
+                </h2>
+                <p className="mt-2 text-lg text-muted-fg">Lo que antes hacías entre el chat, la libreta y la calculadora.</p>
+              </div>
+              <ButtonLink href="/precios" variant="outline">
                 Ver precios
               </ButtonLink>
             </div>
-            <ul className="space-y-3">
+            <ul className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {EXTRAS.map((e) => (
-                <li key={e.title} className="surface flex items-center gap-4 p-5">
-                  <IconTile icon={e.icon} tone={e.tone} className="size-13" />
+                <li key={e.title} className="surface surface-link flex items-start gap-4 p-5">
+                  <IconTile icon={e.icon} tone={e.tone} className="size-12" />
                   <div>
                     <h3 className="text-lg font-bold">{e.title}</h3>
-                    <p className="text-muted-fg">{e.text}</p>
+                    <p className="mt-0.5 text-muted-fg">{e.text}</p>
                   </div>
                 </li>
               ))}
             </ul>
           </section>
+
+          <section aria-labelledby="jugadores" className="pitch rounded-3xl p-6 sm:p-10">
+            <div className="grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:items-center">
+              <div>
+                <p className="font-semibold text-lime">¿Solo vas a jugar?</p>
+                <h2 id="jugadores" className="mt-1 text-3xl font-extrabold text-balance sm:text-4xl">
+                  Pagas en un minuto, sin cuenta
+                </h2>
+                <ButtonLink href="/eventos" variant="lime" className="mt-6">
+                  Buscar un partido
+                </ButtonLink>
+              </div>
+              <ul className="grid gap-3 sm:grid-cols-3">
+                {PLAYERS.map((p) => (
+                  <li key={p.title} className="rounded-2xl bg-white/10 p-5 backdrop-blur">
+                    <p.icon className="size-6 text-lime" aria-hidden />
+                    <h3 className="mt-3 text-lg font-bold">{p.title}</h3>
+                    <p className="mt-0.5 text-white/85">{p.text}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
         </div>
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** Líneas de cancha y pelotas flotando detrás del título (decorativo). */
+function FieldLines() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <svg className="absolute left-1/2 top-1/2 h-[140%] -translate-x-1/2 -translate-y-1/2 opacity-[0.12]" viewBox="0 0 600 400" fill="none" stroke="white" strokeWidth="3">
+        <rect x="10" y="10" width="580" height="380" rx="6" />
+        <line x1="300" y1="10" x2="300" y2="390" />
+        <circle cx="300" cy="200" r="58" />
+        <circle cx="300" cy="200" r="4" fill="white" />
+        <rect x="10" y="120" width="70" height="160" />
+        <rect x="520" y="120" width="70" height="160" />
+      </svg>
+      {[
+        { left: "6%", top: "18%", size: "text-2xl", delay: "0s" },
+        { left: "88%", top: "12%", size: "text-xl", delay: "1.5s" },
+        { left: "46%", top: "82%", size: "text-3xl", delay: "3s" },
+      ].map((b) => (
+        <span key={b.left} className={`absolute animate-float opacity-30 ${b.size}`} style={{ left: b.left, top: b.top, animationDelay: b.delay }}>
+          ⚽
+        </span>
+      ))}
+    </div>
   );
 }
 

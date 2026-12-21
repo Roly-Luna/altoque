@@ -7,8 +7,8 @@ import { readImage } from "./images";
 import { assertUuid, parse } from "./validate";
 import type { Organizer } from "./session";
 import { minutesBetween, toTimes } from "@/lib/format";
-import { MAX_TEAMS, planProblem, planTournament, roundRobin } from "@/lib/tournament";
-import { matchSchema, teamNameSchema, tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
+import { MAX_TEAMS, matchStart, planProblem, planTournament, roundRobin } from "@/lib/tournament";
+import { matchSchema, scheduleSchema, teamNameSchema, tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
 
 export interface TournamentRow {
   id: string;
@@ -26,6 +26,8 @@ export interface TournamentRow {
   legs: 1 | 2;
   match_minutes: number | null;
   break_minutes: number;
+  /** Atraso del horario en minutos (en vivo). */
+  delay_minutes: number;
 }
 
 export interface TeamRow {
@@ -42,6 +44,8 @@ export interface MatchRow {
   away_team_id: string;
   home_goals: number | null;
   away_goals: number | null;
+  /** Se está jugando: el marcador es parcial y todavía no cuenta en la tabla. */
+  live: boolean;
 }
 
 export interface TournamentDetail {
@@ -54,7 +58,7 @@ type Image = { buffer: Buffer; mime: string };
 type Settings = Pick<TournamentRow, "legs" | "match_minutes" | "break_minutes" | "starts_at" | "ends_at">;
 
 const COLUMNS = `id, organizer_id, slug, name, venue, address, district, maps_url, field_label, court_label,
-  starts_at, ends_at, legs, match_minutes, break_minutes`;
+  starts_at, ends_at, legs, match_minutes, break_minutes, delay_minutes`;
 
 export const planFor = (t: Settings, teams: number) =>
   planTournament({
@@ -241,7 +245,7 @@ export async function updateMatch(organizerId: string, matchId: string, input: u
   const data = parse(matchSchema, input);
   const tournamentId = await ownerTournament("tournament_matches", organizerId, matchId, "El partido");
   await transaction(async (client) => {
-    await lockOwned(client, organizerId, tournamentId);
+    const { tournament, teams } = await lockOwned(client, organizerId, tournamentId);
     if ("move" in data) {
       const up = data.move === "up";
       const { rows } = await client.query<{ id: string; seq: number; other: string | null; other_seq: number }>(
@@ -259,8 +263,77 @@ export async function updateMatch(organizerId: string, matchId: string, input: u
       ]);
       return;
     }
-    const result = await client.query(`UPDATE tournament_matches SET home_goals = $2, away_goals = $3 WHERE id = $1`, [matchId, data.homeGoals, data.awayGoals]);
+    if ("live" in data) {
+      if (data.live === "start") {
+        // Un solo partido en vivo a la vez: el anterior queda terminado.
+        await client.query(`UPDATE tournament_matches SET live = false WHERE tournament_id = $1 AND live`, [tournamentId]);
+        await client.query(
+          `UPDATE tournament_matches SET live = true, home_goals = COALESCE(home_goals, 0), away_goals = COALESCE(away_goals, 0) WHERE id = $1`,
+          [matchId],
+        );
+        // El partido empieza ahora: el horario se corre para que los siguientes queden bien.
+        const { rows } = await client.query<{ index: number }>(
+          `SELECT count(*)::int AS index FROM tournament_matches WHERE tournament_id = $1 AND seq < (SELECT seq FROM tournament_matches WHERE id = $2)`,
+          [tournamentId, matchId],
+        );
+        const scheduled = matchStart(tournament.starts_at, rows[0]!.index, planFor(tournament, teams).minutes, tournament.break_minutes);
+        const delay = Math.max(-240, Math.min(240, Math.round((Date.now() - scheduled.getTime()) / 60_000)));
+        await client.query(`UPDATE tournaments SET delay_minutes = $2 WHERE id = $1`, [tournamentId, delay]);
+      } else {
+        await client.query(`UPDATE tournament_matches SET live = false WHERE id = $1`, [matchId]);
+      }
+      return;
+    }
+    if ("goal" in data) {
+      const side = data.goal === "home" ? "home_goals" : "away_goals";
+      const other = data.goal === "home" ? "away_goals" : "home_goals";
+      const { rowCount } = await client.query(
+        `UPDATE tournament_matches SET ${side} = GREATEST(COALESCE(${side}, 0) + $2, 0), ${other} = COALESCE(${other}, 0) WHERE id = $1 AND live`,
+        [matchId, data.delta],
+      );
+      if (!rowCount) throw invalidState("Primero pulsa «Empezar» en este partido.");
+      return;
+    }
+    // Guardar el resultado a mano lo deja como terminado.
+    const result = await client.query(`UPDATE tournament_matches SET home_goals = $2, away_goals = $3, live = false WHERE id = $1`, [
+      matchId,
+      data.homeGoals,
+      data.awayGoals,
+    ]);
     if (!result.rowCount) throw notFound("El partido");
+  });
+}
+
+/** Horario en vivo: atrasar o adelantar, «empieza ahora», volver a la hora original o reiniciar los resultados. */
+export async function updateSchedule(organizerId: string, tournamentId: string, input: unknown, now = new Date()) {
+  assertUuid(tournamentId, "El torneo");
+  const data = parse(scheduleSchema, input);
+  return transaction(async (client) => {
+    const { tournament: t, teams } = await lockOwned(client, organizerId, tournamentId);
+    let delay = t.delay_minutes;
+    if ("shift" in data) delay += data.shift;
+    if ("onTime" in data) delay = 0;
+    if ("resetResults" in data) {
+      await client.query(`UPDATE tournament_matches SET home_goals = NULL, away_goals = NULL, live = false WHERE tournament_id = $1`, [tournamentId]);
+      delay = 0;
+    }
+    if ("startNow" in data) {
+      // El próximo partido sin terminar empieza ahora: todo el horario se corre.
+      const { rows } = await client.query<{ index: number | null; total: number }>(
+        `SELECT (SELECT i.index FROM (SELECT (row_number() OVER (ORDER BY seq) - 1)::int AS index, home_goals, live
+                                         FROM tournament_matches WHERE tournament_id = $1) i
+                  WHERE i.home_goals IS NULL OR i.live ORDER BY i.index LIMIT 1) AS index,
+                (SELECT count(*)::int FROM tournament_matches WHERE tournament_id = $1) AS total`,
+        [tournamentId],
+      );
+      const index = rows[0]!.index ?? Math.max(rows[0]!.total - 1, 0);
+      const { minutes } = planFor(t, teams);
+      const scheduled = matchStart(t.starts_at, index, minutes, t.break_minutes);
+      delay = Math.round((now.getTime() - scheduled.getTime()) / 60_000);
+    }
+    delay = Math.max(-240, Math.min(240, delay));
+    await client.query(`UPDATE tournaments SET delay_minutes = $2 WHERE id = $1`, [tournamentId, delay]);
+    return { delay };
   });
 }
 
@@ -268,7 +341,7 @@ async function withDetail(tournament: TournamentRow): Promise<TournamentDetail> 
   const [teams, matches] = await Promise.all([
     query<TeamRow>(`SELECT id, name, octet_length(logo) AS logo_v FROM tournament_teams WHERE tournament_id = $1 ORDER BY position`, [tournament.id]),
     query<MatchRow>(
-      `SELECT id, leg, home_team_id, away_team_id, home_goals, away_goals FROM tournament_matches WHERE tournament_id = $1 ORDER BY seq`,
+      `SELECT id, leg, home_team_id, away_team_id, home_goals, away_goals, live FROM tournament_matches WHERE tournament_id = $1 ORDER BY seq`,
       [tournament.id],
     ),
   ]);

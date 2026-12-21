@@ -4,6 +4,7 @@ import { listOrganizers } from "@/server/plans";
 import { Button, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { formatShortDay } from "@/lib/format";
 import { planStatus } from "@/lib/plan-status";
+import { OrganizerActions } from "@/components/organizer-actions";
 
 export default async function OrganizersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requireOwner();
@@ -12,7 +13,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
   const organizers = await listOrganizers(search);
   return (
     <div className="space-y-6">
-      <PageHeader title="Organizadores" text={`${organizers.length} ${organizers.length === 1 ? "cuenta" : "cuentas"}`}>
+      <PageHeader title="Organizadores" text={`${organizers.length} ${organizers.length === 1 ? "cuenta" : "cuentas"}. Con «Ajustar» regalas o quitas días de prueba y pases.`}>
         <form role="search" className="flex w-full gap-2 sm:w-96">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-fg" aria-hidden />
@@ -51,6 +52,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                 >
                   {label}
                 </span>
+                <OrganizerActions id={o.id} name={o.name} />
               </li>
             );
           })}

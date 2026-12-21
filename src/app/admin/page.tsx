@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, Crown, Gift, ShieldCheck, Users } from "lucide-react";
+import { Banknote, CalendarDays, Crown, Gift, ShieldCheck, Trophy, UserPlus, Users } from "lucide-react";
 import { requireOwner } from "@/server/session";
 import { adminSummary, canCharge, getSettings, listAllPlanPayments, purgePlanReceipts } from "@/server/plans";
 import { AdminPayments } from "@/components/admin-payments";
@@ -19,14 +19,20 @@ export default async function AdminHome() {
           <Link href="/admin/ajustes" className="font-bold underline">
             Ajustes
           </Link>{" "}
-          y los planes empezarán a pedirse cuando termine el mes gratis de cada organizador.
+          y los planes empezarán a pedirse cuando termine la prueba gratis de cada organizador.
         </Alert>
       )}
       <section aria-label="Resumen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={ShieldCheck} label="Por revisar" value={summary.pending} tone="sun" />
         <Stat icon={Banknote} label="Cobrado este mes" value={formatMoney(summary.month_cents)} tone="sky" />
         <Stat icon={Crown} label="Con plan mensual" value={summary.paying} />
-        <Stat icon={Gift} label={`En mes gratis, de ${summary.organizers}`} value={summary.trial} tone="violet" />
+        <Stat icon={Gift} label={`En prueba gratis, de ${summary.organizers}`} value={summary.trial} tone="violet" />
+      </section>
+      <section aria-label="Uso de la app" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon={UserPlus} label="Cuentas nuevas (7 días)" value={summary.new_week} />
+        <Stat icon={CalendarDays} label="Eventos este mes" value={summary.events_month} tone="sky" />
+        <Stat icon={Trophy} label="Torneos este mes" value={summary.tournaments_month} tone="violet" />
+        <Stat icon={Users} label="Jugadores pagados este mes" value={summary.players_month} />
       </section>
       {payments.length > 0 ? <AdminPayments payments={payments} /> : <EmptyState icon={Users} title="Aún no hay pagos" text="Cuando un organizador pague su plan, aparecerá aquí con su captura." />}
     </div>

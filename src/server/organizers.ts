@@ -1,7 +1,7 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne } from "./db";
 import { AppError } from "./errors";
-import { env } from "./env";
+import { trialDays } from "./plans";
 import { parse } from "./validate";
 import { profileSchema } from "@/lib/validators";
 import type { GoogleProfile } from "./google";
@@ -34,7 +34,7 @@ async function signIn(identity: { column: "google_sub" | "auth_user_id"; id: str
       `INSERT INTO organizers (${column}, email, name, holder_name, trial_ends_at)
        VALUES ($1, $2, $3, $3, now() + make_interval(days => $4))
        RETURNING id, session_version`,
-      [id, email, name, env().TRIAL_DAYS],
+      [id, email, name, await trialDays()],
     );
     return { ...created!, created: true };
   } catch (error) {

@@ -4,7 +4,8 @@ import { AppError, invalidState, notFound } from "./errors";
 import { assertUuid, parse } from "./validate";
 import { parseMoneyToCents, formatMoney } from "@/lib/format";
 import { planStatus } from "@/lib/plan-status";
-import { planPaymentSchema, reviewSchema, settingsSchema, type Plan } from "@/lib/validators";
+import { organizerGrantSchema, planPaymentSchema, reviewSchema, settingsSchema, type Plan } from "@/lib/validators";
+import { env } from "./env";
 import type { Organizer } from "./session";
 
 // Suscripción de los organizadores a Al Toque. Se paga por Yape o Plin a la cuenta de la empresa,
@@ -18,13 +19,22 @@ export interface Settings {
   price_month_cents: number;
   price_event_cents: number;
   price_tournament_cents: number;
+  /** Días de prueba gratis de las cuentas nuevas. */
+  trial_days: number;
 }
 
 export async function getSettings(): Promise<Settings> {
-  return (await queryOne<Settings>(
-    `SELECT holder_name, yape_phone, plin_phone, octet_length(qr_image) AS qr_v, price_month_cents, price_event_cents, price_tournament_cents
+  const row = (await queryOne<Omit<Settings, "trial_days"> & { trial_days: number | null }>(
+    `SELECT holder_name, yape_phone, plin_phone, octet_length(qr_image) AS qr_v, price_month_cents, price_event_cents, price_tournament_cents, trial_days
        FROM app_settings WHERE id = 1`,
   ))!;
+  return { ...row, trial_days: row.trial_days ?? env().TRIAL_DAYS };
+}
+
+/** Días de prueba para una cuenta nueva: lo que eligió la empresa en Ajustes o, si no, TRIAL_DAYS. */
+export async function trialDays(): Promise<number> {
+  const row = await queryOne<{ trial_days: number | null }>(`SELECT trial_days FROM app_settings WHERE id = 1`);
+  return row?.trial_days ?? env().TRIAL_DAYS;
 }
 
 export const planPrices = (s: Settings): Record<Plan, number> => ({
@@ -37,10 +47,39 @@ export const canCharge = (s: Pick<Settings, "yape_phone" | "plin_phone">) => !!s
 
 export async function updateSettings(input: unknown) {
   const d = parse(settingsSchema, input);
-  await query(
-    `UPDATE app_settings SET holder_name=$1, yape_phone=$2, plin_phone=$3, price_month_cents=$4, price_event_cents=$5, price_tournament_cents=$6 WHERE id = 1`,
-    [d.holderName, d.yapePhone, d.plinPhone, parseMoneyToCents(d.priceMonth), parseMoneyToCents(d.priceEvent), parseMoneyToCents(d.priceTournament)],
-  );
+  return transaction(async (client) => {
+    await client.query(
+      `UPDATE app_settings SET holder_name=$1, yape_phone=$2, plin_phone=$3, price_month_cents=$4, price_event_cents=$5, price_tournament_cents=$6, trial_days=COALESCE($7, trial_days) WHERE id = 1`,
+      [d.holderName, d.yapePhone, d.plinPhone, parseMoneyToCents(d.priceMonth), parseMoneyToCents(d.priceEvent), parseMoneyToCents(d.priceTournament), d.trialDays ?? null],
+    );
+    // Quienes están en su prueba ahora (sin plan pagado) pasan a tener la nueva duración, contada desde que crearon su cuenta.
+    const updated = d.applyToTrials && d.trialDays !== undefined
+      ? await client.query(
+          `UPDATE organizers SET trial_ends_at = created_at + make_interval(days => $1)
+            WHERE trial_ends_at > now() AND (paid_until IS NULL OR paid_until <= now())`,
+          [d.trialDays],
+        )
+      : null;
+    return { ok: true, trialsUpdated: updated?.rowCount ?? 0 };
+  });
+}
+
+/** La empresa regala (o quita) días de prueba o pases a un organizador. */
+export async function grantOrganizer(organizerId: string, input: unknown) {
+  assertUuid(organizerId, "El organizador");
+  const d = parse(organizerGrantSchema, input);
+  const row =
+    d.action === "trial"
+      ? await queryOne<{ trial_ends_at: Date }>(
+          `UPDATE organizers SET trial_ends_at = CASE WHEN $2 > 0 THEN GREATEST(trial_ends_at, now()) ELSE trial_ends_at END + make_interval(days => $2)
+            WHERE id = $1 RETURNING trial_ends_at`,
+          [organizerId, d.days],
+        )
+      : await queryOne<{ trial_ends_at: Date }>(
+          `UPDATE organizers SET event_credits = event_credits + $2, tournament_credits = tournament_credits + $3 WHERE id = $1 RETURNING trial_ends_at`,
+          [organizerId, d.events, d.tournaments],
+        );
+  if (!row) throw notFound("El organizador");
   return { ok: true };
 }
 
@@ -71,7 +110,7 @@ export async function requirePass(client: Client, organizer: Organizer, pass: Pa
   if (!canCharge(rows[0]!)) return false;
   throw new AppError(
     "PLAN_REQUIRED",
-    `Tu mes gratis terminó. Elige el plan mensual o un pase por ${pass === "EVENT" ? "evento" : "torneo"} en «Mi plan» para seguir creando.`,
+    `Tu prueba gratis terminó. Elige el plan mensual o un pase por ${pass === "EVENT" ? "evento" : "torneo"} en «Mi plan» para seguir creando.`,
   );
 }
 
@@ -191,8 +230,23 @@ export async function listOrganizers(search = "") {
 }
 
 export async function adminSummary() {
-  return (await queryOne<{ organizers: number; trial: number; paying: number; pending: number; month_cents: number }>(
+  return (await queryOne<{
+    organizers: number;
+    trial: number;
+    paying: number;
+    pending: number;
+    month_cents: number;
+    new_week: number;
+    events_month: number;
+    players_month: number;
+    tournaments_month: number;
+  }>(
     `SELECT (SELECT count(*)::int FROM organizers) AS organizers,
+            (SELECT count(*)::int FROM organizers WHERE created_at > now() - interval '7 days') AS new_week,
+            (SELECT count(*)::int FROM events WHERE starts_at >= date_trunc('month', now() AT TIME ZONE 'America/Lima') AT TIME ZONE 'America/Lima') AS events_month,
+            (SELECT count(*)::int FROM tournaments WHERE starts_at >= date_trunc('month', now() AT TIME ZONE 'America/Lima') AT TIME ZONE 'America/Lima') AS tournaments_month,
+            (SELECT COALESCE(sum(spots),0)::int FROM registrations WHERE status = 'APPROVED'
+              AND created_at >= date_trunc('month', now() AT TIME ZONE 'America/Lima') AT TIME ZONE 'America/Lima') AS players_month,
             (SELECT count(*)::int FROM organizers WHERE trial_ends_at > now() AND (paid_until IS NULL OR paid_until <= now())) AS trial,
             (SELECT count(*)::int FROM organizers WHERE paid_until > now()) AS paying,
             (SELECT count(*)::int FROM subscription_payments WHERE status = 'PENDING') AS pending,
