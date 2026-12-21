@@ -16,7 +16,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader back={{ href: `/panel/eventos/${event.id}`, label: "Volver" }} title="Editar evento" />
+      <PageHeader back={{ href: `/panel/eventos/${event.id}`, label: "Volver" }} title="Editar versus" />
       <EventForm
         eventId={event.id}
         photoUrl={event.photo_v ? `/api/foto/${event.id}?v=${event.photo_v}` : undefined}

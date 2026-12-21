@@ -10,17 +10,17 @@ type Action = "close" | "reopen" | "cancel" | "delete";
 
 const STEPS: Record<Action, (name: string) => ConfirmStep[]> = {
   close: () => [{ title: "Cerrar pagos", body: "Nadie más podrá pagar un cupo. Puedes reabrirlos antes de que empiece.", confirm: "Cerrar pagos" }],
-  reopen: () => [{ title: "Reabrir pagos", body: "El evento volverá a aparecer en «Eventos» y a recibir pagos.", confirm: "Reabrir pagos" }],
+  reopen: () => [{ title: "Reabrir pagos", body: "El versus volverá a aparecer en «Versus» y a recibir pagos.", confirm: "Reabrir pagos" }],
   cancel: (name) => [
     {
-      title: "¿Cancelar el evento?",
+      title: "¿Cancelar el versus?",
       body: `«${name}» dejará de recibir pagos y los jugadores verán que fue cancelado. Los pagos registrados se conservan: coordina con quienes ya pagaron.`,
       confirm: "Sí, quiero cancelarlo",
     },
-    { title: "¿Confirmas la cancelación?", body: `Un evento cancelado no se puede volver a abrir. ¿Cancelar «${name}» definitivamente?`, confirm: "Cancelar definitivamente" },
+    { title: "¿Confirmas la cancelación?", body: `Un versus cancelado no se puede volver a abrir. ¿Cancelar «${name}» definitivamente?`, confirm: "Cancelar definitivamente" },
   ],
   delete: (name) => [
-    { title: "¿Eliminar el evento?", body: `Se borrará «${name}» con su foto, y su link dejará de funcionar.`, confirm: "Sí, quiero eliminarlo" },
+    { title: "¿Eliminar el versus?", body: `Se borrará «${name}» con su foto, y su link dejará de funcionar.`, confirm: "Sí, quiero eliminarlo" },
     { title: "¿Confirmas la eliminación?", body: `Esto no se puede deshacer. ¿Eliminar «${name}» definitivamente?`, confirm: "Eliminar definitivamente" },
   ],
 };
@@ -69,7 +69,7 @@ export function EventStatusActions({
       )}
       {live && !started && hasPayments && (
         <Button variant="danger" size="sm" onClick={() => setAsking("cancel")}>
-          Cancelar evento
+          Cancelar versus
         </Button>
       )}
       {!hasPayments && (

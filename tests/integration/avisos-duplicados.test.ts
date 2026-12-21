@@ -53,7 +53,7 @@ describe("pagos repetidos", () => {
 });
 
 describe("fecha del pago según la captura", () => {
-  it("se guarda y marca las capturas de antes de crear el evento", async () => {
+  it("se guarda y marca las capturas de antes de crear el versus", async () => {
     const { organizer, event } = await makeEvent({ capacity: 10 });
     await submitPayment(event.slug, payment({ fullName: "Hoy" }), JPEG, new Date());
     await submitPayment(event.slug, payment({ fullName: "Vieja" }), JPEG, new Date(Date.now() - 10 * 86_400_000));
@@ -67,7 +67,7 @@ describe("fecha del pago según la captura", () => {
   });
 });
 
-describe("evento con dron y fotos", () => {
+describe("versus con dron y fotos", () => {
   it("se guarda y se puede quitar", async () => {
     const o = await makeOrganizer();
     const e = await createEvent(o, futureInput({ hasDrone: true, hasPhotos: true }));

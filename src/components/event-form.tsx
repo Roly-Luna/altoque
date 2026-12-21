@@ -88,14 +88,14 @@ export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFr
       setSaving(false);
       if (error instanceof ApiError) setErrors(error.fields);
       const reason = error instanceof Error ? error.message : "No se pudo guardar.";
-      setFormError(id && !savedId ? `El evento se creó, pero la foto no se subió: ${reason} Reintenta o quita la foto.` : reason);
+      setFormError(id && !savedId ? `El versus se creó, pero la foto no se subió: ${reason} Reintenta o quita la foto.` : reason);
     }
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
       <FormSection icon={MapPin} tone="sky" title="Dónde y cuándo">
-      <Field label="Nombre del evento" htmlFor="name" error={errors.name}>
+      <Field label="Nombre del versus" htmlFor="name" error={errors.name}>
         <Input id="name" placeholder="Pichanga martes noche" value={values.name} onChange={set("name")} />
       </Field>
       <PlaceFields values={values} errors={errors} set={set} />
@@ -184,7 +184,7 @@ export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFr
       </FormSection>
       {formError && <FormError message={formError} />}
       <Button type="submit" size="lg" className="w-full" loading={saving}>
-        {eventId ? "Guardar cambios" : "Crear evento"}
+        {eventId ? "Guardar cambios" : "Crear versus"}
       </Button>
     </form>
   );

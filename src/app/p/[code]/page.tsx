@@ -27,14 +27,55 @@ function Confetti() {
   );
 }
 
+/** Enviado → Revisando → Confirmado: para que se vea en qué va el pago. */
+function Tracker({ approved }: { approved: boolean }) {
+  const steps = ["Captura enviada", "Revisando", "Confirmado"];
+  const reached = approved ? 3 : 2;
+  return (
+    <ol className="mx-auto mt-6 flex max-w-sm items-start text-xs font-bold">
+      {steps.map((s, i) => {
+        const done = i < reached;
+        const now = !approved && i === 1;
+        return (
+          <li key={s} className="relative flex flex-1 flex-col items-center gap-1.5">
+            {i > 0 && <span className={`absolute top-3.5 right-1/2 h-1 w-full origin-left animate-grow-x rounded-full ${done ? "bg-current" : "bg-current/20"}`} style={{ animationDelay: `${i * 250}ms` }} aria-hidden />}
+            <span className={`relative flex size-8 animate-pop items-center justify-center rounded-full border-2 border-current ${done ? "bg-current" : "bg-card"} ${now ? "attention" : ""}`} style={{ animationDelay: `${i * 250}ms` }}>
+              {done && !now ? <CheckCircle2 className="size-5 text-bg" aria-hidden /> : now ? <Clock3 className="size-4 animate-spin text-bg [animation-duration:3s]" aria-hidden /> : null}
+            </span>
+            <span className={done ? "" : "opacity-60"}>{s}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 // Estado del pago para el participante (sin cuenta): se accede con el código único del link.
 export default async function PaymentStatusPage({ params }: { params: Promise<{ code: string }> }) {
   const payment = await getPaymentByCode((await params).code);
   if (!payment) notFound();
 
   const view = {
-    PENDING: { icon: Clock3, tone: "text-warn bg-warn-soft", title: "Pago enviado", text: "Quien organiza revisará tu pago y lo confirmará. Deja esta página abierta o guarda el link: se actualiza sola cuando te aprueben." },
-    APPROVED: { icon: CheckCircle2, tone: "text-ok bg-ok-soft", title: "¡Pago confirmado!", text: "Ya estás en la lista. Abajo puedes ver quiénes van. ¡Nos vemos en la cancha!" },
+    PENDING: {
+      icon: Clock3,
+      tone: "text-warn bg-warn-soft",
+      title: "¡Tu captura llegó!",
+      text: (
+        <>
+          <strong>Tu cupo ya está separado.</strong> Quien organiza revisa tu pago y te confirma. <strong>No pagues de nuevo.</strong>
+        </>
+      ),
+    },
+    APPROVED: {
+      icon: CheckCircle2,
+      tone: "text-ok bg-ok-soft",
+      title: "¡Pago confirmado!",
+      text: (
+        <>
+          <strong>Ya estás en la lista.</strong> Abajo ves quiénes van. ¡Nos vemos en la cancha!
+        </>
+      ),
+    },
     REJECTED: { icon: XCircle, tone: "text-bad bg-bad-soft", title: "Pago rechazado", text: payment.reject_reason ? `Motivo: ${payment.reject_reason}` : "Comunícate con quien organiza." },
   }[payment.status];
   const players = [payment.payer_name, ...payment.guest_names];
@@ -54,11 +95,13 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
           <view.icon className="mx-auto size-16 animate-pop" aria-hidden />
           <h1 className="mt-3 text-3xl font-extrabold">{view.title}</h1>
           <p className="mx-auto mt-1 max-w-sm font-medium">{view.text}</p>
+          {payment.status !== "REJECTED" && <Tracker approved={payment.status === "APPROVED"} />}
         </div>
+        {payment.status === "PENDING" && <p className="mt-3 text-center text-sm text-muted-fg">Esta página se actualiza sola. Guarda el link para volver cuando quieras.</p>}
 
         <dl className="surface mt-5 divide-y text-[15px] [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:px-5 [&>div]:py-3.5 [&_dt]:text-muted-fg [&_dd]:text-right [&_dd]:font-semibold">
           <div>
-            <dt>Evento</dt>
+            <dt>Versus</dt>
             <dd>
               <Link href={`/e/${payment.event_slug}`} className="underline-offset-2 hover:underline">
                 {payment.event_name}

@@ -6,7 +6,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { ButtonLink } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Precios", description: "Prueba gratis. Después, plan mensual o pases por evento y por torneo." };
+export const metadata: Metadata = { title: "Precios", description: "Prueba gratis. Después, plan mensual o pases por versus y por torneo." };
 
 export default async function PricingPage() {
   const prices = planPrices(await getSettings());

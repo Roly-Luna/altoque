@@ -67,7 +67,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: "/panel", label: "Eventos" }}
+        back={{ href: "/panel", label: "Versus" }}
         title={
           <span className="inline-flex flex-wrap items-center gap-3">
             {event.name} <StatusBadge status={badge} />

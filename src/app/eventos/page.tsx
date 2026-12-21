@@ -6,7 +6,7 @@ import { EventRow } from "@/components/event-row";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { Button, ButtonLink, EmptyState, Input, Select } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Explorar eventos", description: "Pichangas abiertas en Lima: elige, paga con Yape o Plin y juega." };
+export const metadata: Metadata = { title: "Explorar versus", description: "Pichangas abiertas en Lima: elige, paga con Yape o Plin y juega." };
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -24,7 +24,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </div>
 
         {/* Formulario GET: los filtros quedan en la URL y funcionan sin JavaScript. */}
-        <form key={JSON.stringify(params)} action="/eventos" role="search" aria-label="Filtrar eventos" className="surface grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1.6fr_1.3fr_1.2fr_1.1fr_auto]">
+        <form key={JSON.stringify(params)} action="/eventos" role="search" aria-label="Filtrar versus" className="surface grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1.6fr_1.3fr_1.2fr_1.1fr_auto]">
           <div className="relative col-span-2 sm:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-fg" aria-hidden />
             <Input name="q" defaultValue={value("q")} placeholder="Nombre, local…" maxLength={60} className="pl-9" aria-label="Buscar por nombre, local o distrito" />
@@ -52,7 +52,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </form>
 
         <p className="flex items-center justify-between text-sm text-muted-fg">
-          {events.length === 1 ? "1 evento encontrado" : `${events.length} eventos encontrados`}
+          {events.length === 1 ? "1 versus encontrado" : `${events.length} versus encontrados`}
           {filtered && (
             <Link href="/eventos" className="font-semibold text-primary underline">
               Limpiar filtros
@@ -68,10 +68,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         ) : (
           <EmptyState
             icon={CalendarSearch}
-            title={filtered ? "No hay eventos con esos filtros" : "Aún no hay eventos abiertos"}
+            title={filtered ? "No hay versus con esos filtros" : "Aún no hay versus abiertos"}
             text={filtered ? "Prueba con otra fecha o distrito." : "¿Organizas pichangas? Publica la primera."}
           >
-            <ButtonLink href={filtered ? "/eventos" : "/ingresar?crear=1"}>{filtered ? "Ver todos" : "Crear evento"}</ButtonLink>
+            <ButtonLink href={filtered ? "/eventos" : "/ingresar?crear=1"}>{filtered ? "Ver todos" : "Crear versus"}</ButtonLink>
           </EmptyState>
         )}
       </main>

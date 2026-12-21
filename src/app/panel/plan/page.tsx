@@ -18,8 +18,8 @@ export default async function PlanPage() {
     <div className="space-y-8">
       <PageHeader title="Mi plan" text="Sin contratos ni cobros automáticos: pagas cuando quieres seguir." />
       <section aria-label="Estado de tu plan" className="grid gap-3 sm:grid-cols-3">
-        <Stat icon={Crown} label={plan.until ? `Hasta el ${formatDay(plan.until).toLowerCase()}` : plan.unlimited ? "Sin límite" : "Tus eventos activos no se tocan"} value={title} tone={plan.kind === "none" ? "sun" : "green"} className="flex-row items-center" />
-        <Stat icon={CalendarDays} label="Eventos que puedes crear" value={plan.unlimited ? "Ilimitados" : plan.eventCredits} tone="sky" className="flex-row items-center" />
+        <Stat icon={Crown} label={plan.until ? `Hasta el ${formatDay(plan.until).toLowerCase()}` : plan.unlimited ? "Sin límite" : "Tus versus activos no se tocan"} value={title} tone={plan.kind === "none" ? "sun" : "green"} className="flex-row items-center" />
+        <Stat icon={CalendarDays} label="Versus que puedes crear" value={plan.unlimited ? "Ilimitados" : plan.eventCredits} tone="sky" className="flex-row items-center" />
         <Stat icon={Trophy} label="Torneos que puedes crear" value={plan.unlimited ? "Ilimitados" : plan.tournamentCredits} tone="violet" className="flex-row items-center" />
       </section>
 
@@ -40,7 +40,7 @@ export default async function PlanPage() {
           }}
         />
       ) : (
-        <EmptyState icon={Wrench} title="Aún no cobramos" text="Sigue creando eventos y torneos gratis. Te avisaremos aquí cuando empiecen los planes." />
+        <EmptyState icon={Wrench} title="Aún no cobramos" text="Sigue creando versus y torneos gratis. Te avisaremos aquí cuando empiecen los planes." />
       )}
 
       {payments.length > 0 && (
