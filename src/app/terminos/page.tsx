@@ -72,12 +72,12 @@ export default function TermsPage() {
       <ul>
         <li>Las cuentas nuevas empiezan con una prueba gratis, sin tarjeta. La duración vigente se muestra en tu panel.</li>
         <li>
-          Después, para crear eventos o torneos nuevos eliges un plan mensual o un pase por evento o por torneo. Los precios vigentes están en{" "}
+          Después, para crear versus o torneos nuevos eliges un plan mensual o un pase por versus o por torneo. Los precios vigentes están en{" "}
           <Link href="/precios">Precios</Link> e incluyen todo lo que pagas: no hay cobros escondidos ni automáticos.
         </li>
         <li>Pagas por Yape o Plin y subes tu captura. Activamos el plan cuando confirmamos a mano que el pago llegó. Si no llegó, lo rechazamos y te decimos por qué.</li>
-        <li>Cuando el plan vence, tus eventos y torneos ya creados siguen funcionando.</li>
-        <li>Si eliminas un evento o torneo pagado con un pase antes de que empiece, te devolvemos el pase.</li>
+        <li>Cuando el plan vence, tus versus y torneos ya creados siguen funcionando.</li>
+        <li>Si eliminas un versus o torneo pagado con un pase antes de que empiece, te devolvemos el pase.</li>
         <li>Si pagaste un plan y no pudimos activarlo por un error nuestro, te devolvemos el dinero.</li>
       </ul>
 

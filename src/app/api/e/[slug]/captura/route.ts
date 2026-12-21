@@ -8,7 +8,7 @@ import { readReceiptWithAI, signReading } from "@/server/receipt-ai";
 export const POST = publicRoute<{ slug: string }>(async ({ req, params }) => {
   rateLimit(`ai:${clientIp(req)}`, 20, 10 * 60 * 1000);
   const event = await getPublicEvent(params.slug);
-  if (!event || !isOpenForPayments(event)) throw new AppError("NOT_FOUND", "Este evento ya no recibe pagos.");
+  if (!event || !isOpenForPayments(event)) throw new AppError("NOT_FOUND", "Este versus ya no recibe pagos.");
   const form = await readForm(req);
   const image = await readImage(form.get("receipt"), 900_000, "la captura del pago");
   const reading = await readReceiptWithAI(image);

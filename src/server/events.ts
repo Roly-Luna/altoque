@@ -70,7 +70,7 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
   const { startsAt, endsAt } = toTimes(data.date, data.startTime, data.endTime);
   if (startsAt <= new Date()) throw new AppError("VALIDATION_ERROR", "La fecha y hora deben ser futuras.", { date: "Elige una fecha futura" });
   const source = typeof copyPhotoFrom === "string" ? copyPhotoFrom : null;
-  if (source) assertUuid(source, "El evento de origen");
+  if (source) assertUuid(source, "El versus de origen");
   return transaction(async (client) => {
     const usedCredit = await requirePass(client, organizer, "EVENT");
     const { rows } = await client.query<EventRow>(
@@ -124,7 +124,7 @@ export async function listEventTeams(eventId: string): Promise<EventTeam[]> {
 
 export async function updateEvent(organizer: Organizer, eventId: string, input: unknown) {
   const event = await getOwnedEvent(organizer.id, eventId);
-  if (event.ends_at <= new Date()) throw invalidState("El evento ya terminó. Usa «Reutilizar» para crear uno nuevo.");
+  if (event.ends_at <= new Date()) throw invalidState("El versus ya terminó. Usa «Reutilizar» para crear uno nuevo.");
   const data = parse(eventSchema, input);
   const { startsAt, endsAt } = toTimes(data.date, data.startTime, data.endTime);
   const priceCents = parseMoneyToCents(data.price);
@@ -148,7 +148,7 @@ export async function updateEvent(organizer: Organizer, eventId: string, input: 
       );
     }
     if (paid > 0 && priceCents !== event.price_cents) {
-      throw new AppError("VALIDATION_ERROR", "El evento ya tiene pagos: no se puede cambiar el precio.", { price: "No se puede cambiar" });
+      throw new AppError("VALIDATION_ERROR", "El versus ya tiene pagos: no se puede cambiar el precio.", { price: "No se puede cambiar" });
     }
     const updated = await client.query<EventRow>(
       `UPDATE events AS e SET name=$2, venue=$3, address=$4, district=$5, starts_at=$6, ends_at=$7, price_cents=$8, capacity=$9,
@@ -169,8 +169,8 @@ export async function changeEventStatus(organizer: Organizer, eventId: string, i
   const { action } = parse(eventStatusSchema, input);
   const event = await getOwnedEvent(organizer.id, eventId);
   const next = { close: "CLOSED", reopen: "OPEN", cancel: "CANCELED" }[action];
-  if (event.status === "CANCELED") throw invalidState("El evento está cancelado.");
-  if (action === "reopen" && event.starts_at <= new Date()) throw invalidState("El evento ya empezó; no se puede reabrir.");
+  if (event.status === "CANCELED") throw invalidState("El versus está cancelado.");
+  if (action === "reopen" && event.starts_at <= new Date()) throw invalidState("El versus ya empezó; no se puede reabrir.");
   return (await queryOne<EventRow>(`UPDATE events AS e SET status = $2 WHERE e.id = $1 RETURNING ${COLUMNS}`, [eventId, next]))!;
 }
 
@@ -180,7 +180,7 @@ export async function deleteEvent(organizerId: string, eventId: string) {
   await transaction(async (client) => {
     await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
     const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 LIMIT 1`, [eventId]);
-    if (paid.rowCount) throw invalidState("Este evento ya tiene pagos: no se puede eliminar, solo cancelar.");
+    if (paid.rowCount) throw invalidState("Este versus ya tiene pagos: no se puede eliminar, solo cancelar.");
     const { rows } = await client.query<{ refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING used_credit AND starts_at > now() AS refund`, [eventId]);
     if (rows[0]?.refund) await refundPass(client, organizerId, "EVENT");
   });
@@ -202,20 +202,20 @@ export async function getEventPhoto(eventId: string) {
 }
 
 export async function getOwnedEvent(organizerId: string, eventId: string): Promise<EventRow> {
-  assertUuid(eventId, "El evento");
+  assertUuid(eventId, "El versus");
   const event = await queryOne<EventRow>(`SELECT ${COLUMNS} FROM events e WHERE e.id = $1 AND e.organizer_id = $2`, [eventId, organizerId]);
-  if (!event) throw notFound("El evento");
+  if (!event) throw notFound("El versus");
   return event;
 }
 
 export async function getOwnedEventWithStats(organizerId: string, eventId: string): Promise<EventWithStats> {
-  assertUuid(eventId, "El evento");
+  assertUuid(eventId, "El versus");
   const event = await queryOne<EventWithStats>(
     `SELECT ${COLUMNS}, ${STATS} FROM events e LEFT JOIN registrations r ON r.event_id = e.id
       WHERE e.id = $1 AND e.organizer_id = $2 GROUP BY e.id`,
     [eventId, organizerId],
   );
-  if (!event) throw notFound("El evento");
+  if (!event) throw notFound("El versus");
   return event;
 }
 

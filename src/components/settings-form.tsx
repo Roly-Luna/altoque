@@ -58,7 +58,7 @@ export function SettingsForm({ initial }: { initial: Values }) {
           <Field label="Plan mensual" htmlFor="priceMonth" error={errors.priceMonth}>
             <Input {...input("priceMonth")} inputMode="decimal" />
           </Field>
-          <Field label="Pase por evento" htmlFor="priceEvent" error={errors.priceEvent}>
+          <Field label="Pase por versus" htmlFor="priceEvent" error={errors.priceEvent}>
             <Input {...input("priceEvent")} inputMode="decimal" />
           </Field>
           <Field label="Pase por torneo" htmlFor="priceTournament" error={errors.priceTournament}>

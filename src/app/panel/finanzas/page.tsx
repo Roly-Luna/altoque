@@ -100,16 +100,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
               <Stat icon={Hourglass} label="Por validar" value={formatMoney(totals.pending)} tone="sun" className="sm:flex-col sm:items-start sm:p-4" />
               <Stat icon={Users} label="Jugadores" value={totals.players} className="sm:flex-col sm:items-start sm:p-4" />
-              <Stat icon={CalendarDays} label="Eventos" value={events.length} tone="sky" className="sm:flex-col sm:items-start sm:p-4" />
+              <Stat icon={CalendarDays} label="Versus" value={events.length} tone="sky" className="sm:flex-col sm:items-start sm:p-4" />
             </div>
           </section>
           {period !== "dia" && totals.collected > 0 && <IncomeChart key={range.from + period} days={days} />}
         </div>
 
         <section className="space-y-3">
-          <h2 className="text-xl font-bold">Por evento</h2>
+          <h2 className="text-xl font-bold">Por versus</h2>
           {events.length === 0 ? (
-            <EmptyState icon={CalendarX2} tone="sky" title="Sin eventos en estas fechas" text="Cambia de fecha con las flechas o mira la semana completa." />
+            <EmptyState icon={CalendarX2} tone="sky" title="Sin versus en estas fechas" text="Cambia de fecha con las flechas o mira la semana completa." />
           ) : (
             <ul className="surface divide-y overflow-hidden">
               {events.map((e) => (

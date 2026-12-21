@@ -16,7 +16,7 @@ interface Item {
 
 const MENUS: Record<"panel" | "admin", Item[]> = {
   panel: [
-    { href: "/panel", label: "Eventos", icon: CalendarDays, also: "/panel/eventos", exact: true },
+    { href: "/panel", label: "Versus", icon: CalendarDays, also: "/panel/eventos", exact: true },
     { href: "/panel/torneos", label: "Torneos", icon: Trophy },
     { href: "/panel/finanzas", label: "Finanzas", icon: ChartColumn },
     { href: "/panel/cobros", label: "Cobros", icon: Wallet },

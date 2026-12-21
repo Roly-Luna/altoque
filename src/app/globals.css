@@ -229,6 +229,53 @@
   .stagger > :nth-child(4) { animation-delay: 150ms; }
   .stagger > :nth-child(5) { animation-delay: 200ms; }
   .stagger > :nth-child(n + 6) { animation-delay: 240ms; }
+
+  /* Llama la atención sin molestar: un anillo que late suave. */
+  .attention {
+    animation: attention 2.4s ease-out infinite;
+  }
+  @keyframes attention {
+    0% { box-shadow: 0 0 0 0 rgb(200 245 54 / 0.55); }
+    70%, 100% { box-shadow: 0 0 0 14px rgb(200 245 54 / 0); }
+  }
+  /* Brillo que cruza el botón principal. */
+  .shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .shine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: shine 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes shine {
+    0%, 55% { transform: translateX(-120%); }
+    100% { transform: translateX(120%); }
+  }
+  /* Celular que se mueve, para «paga desde tu app». */
+  .wiggle {
+    animation: wiggle 2.6s ease-in-out infinite;
+    transform-origin: 50% 80%;
+  }
+  @keyframes wiggle {
+    0%, 60%, 100% { transform: rotate(0); }
+    66% { transform: rotate(-12deg); }
+    74% { transform: rotate(10deg); }
+    82% { transform: rotate(-6deg); }
+    90% { transform: rotate(3deg); }
+  }
+  /* Aparece al bajar con el scroll (si el navegador lo permite). */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
 }
 
 @layer utilities {

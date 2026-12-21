@@ -27,7 +27,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   const today = isTournamentDay(t);
   const place = [t.venue, formatCourt(t.field_label, t.court_label)].filter(Boolean).join(" · ");
   const url = await absoluteUrl(`/t/${t.slug}`);
-  const text = `🏆 *${t.name}*\n\n📅 ${formatDay(t.starts_at)}\n🕖 ${formatTimeRange(t.starts_at, t.ends_at)}\n📍 ${place}${t.maps_url ? `\n🗺️ ${t.maps_url}` : ""}\n\nMarcador en vivo, partidos y tabla 👇\n${url}`;
+  const text = `🏆 *${t.name}*\n\n🗓️ ${formatDay(t.starts_at)}\n🕖 ${formatTimeRange(t.starts_at, t.ends_at)}\n📍 ${place}${t.maps_url ? `\n🗺️ ${t.maps_url}` : ""}\n\nMarcador en vivo, partidos y tabla 👇\n${url}`;
 
   return (
     <div className="space-y-6">

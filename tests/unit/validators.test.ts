@@ -23,7 +23,7 @@ describe("checkoutSchema", () => {
 });
 
 describe("otros esquemas", () => {
-  it("evento: precio mínimo y horas distintas", () => {
+  it("versus: precio mínimo y horas distintas", () => {
     const ev = { name: "Pichanga", venue: "Cancha", date: "2026-12-20", startTime: "20:00", endTime: "21:00", price: "15", capacity: 14 };
     expect(eventSchema.safeParse(ev).success).toBe(true);
     expect(eventSchema.safeParse({ ...ev, price: "0.5" }).success).toBe(false);
