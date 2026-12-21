@@ -6,6 +6,8 @@ process.env.AUTH_SECRET = "test_secret_test_secret_test_secret_123";
 process.env.ALLOW_DEV_LOGIN = "false";
 process.env.OWNER_EMAILS = "";
 process.env.APP_URL = "http://localhost:3000";
+// Nunca consultar DNI reales ni enviar correos desde las pruebas (los correos quedan en testOutbox()).
+for (const name of ["DNI_API_TOKEN", "SMTP_HOST", "MAIL_CAPTURE_URL"]) delete process.env[name];
 
 const { query, closePool } = await import("@/server/db");
 

@@ -9,7 +9,9 @@ import { ButtonLink, PageHeader, Progress, StatusBadge, cn } from "@/components/
 import { ShareButtons } from "@/components/share-buttons";
 import { EventStatusActions } from "@/components/event-status-actions";
 import { RegistrationsList } from "@/components/registrations-list";
+import { RosterCard } from "@/components/roster-card";
 import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
+import { announcementText, rosterEntries, rosterText } from "@/lib/share-text";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const organizer = await requireOrganizer();
@@ -24,7 +26,22 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const badge = event.status === "CANCELED" ? "CANCELED" : finished ? "FINISHED" : event.status;
   const url = await absoluteUrl(`/e/${event.slug}`);
   const place = [event.venue, formatCourt(event.field_label, event.court_label)].filter(Boolean).join(" · ");
-  const shareText = `⚽ ${event.name}\n${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)}\n📍 ${place}${event.maps_url ? `\n🗺️ ${event.maps_url}` : ""}\n💵 ${formatMoney(event.price_cents)} por persona\nPaga tu cupo aquí 👉 ${url}`;
+  const shareText = announcementText({
+    name: event.name,
+    startsAt: event.starts_at,
+    endsAt: event.ends_at,
+    place,
+    mapsUrl: event.maps_url,
+    priceCents: event.price_cents,
+    yapePhone: organizer.yape_phone,
+    plinPhone: organizer.plin_phone,
+    holder: organizer.holder_name,
+    notes: event.notes,
+    free: event.capacity - event.taken,
+    url,
+  });
+  const entries = rosterEntries(registrations);
+  const roster = rosterText({ name: event.name, startsAt: event.starts_at, endsAt: event.ends_at, place, capacity: event.capacity, entries, url });
 
   const live = !finished && event.status !== "CANCELED";
 
@@ -80,11 +97,14 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             />
           </div>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-6">
           <RegistrationsList
             registrations={registrations.map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null }))}
             eventName={event.name}
+            origin={new URL(url).origin}
+            when={`${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)} · ${place}`}
           />
+          {(live || entries.length > 0) && <RosterCard entries={entries} capacity={event.capacity} text={roster} />}
         </div>
       </div>
     </div>

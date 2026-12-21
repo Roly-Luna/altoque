@@ -6,6 +6,7 @@ import { requireOrganizer } from "@/server/session";
 import { planStatus } from "@/lib/plan-status";
 import { PanelShell } from "@/components/panel-shell";
 import { cn } from "@/components/ui";
+import { DniForm } from "@/components/dni-form";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Panel", robots: { index: false } };
@@ -14,7 +15,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const organizer = await requireOrganizer();
   return (
     <PanelShell organizer={organizer} menu="panel" banner={<PlanBanner plan={planStatus(organizer)} />}>
-      {children}
+      {/* Una cuenta por persona: hasta registrar el DNI solo se ve este paso. */}
+      {organizer.dni || organizer.is_owner ? children : <DniForm />}
     </PanelShell>
   );
 }
