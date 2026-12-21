@@ -1,51 +1,80 @@
 // Lee el número de operación (y el monto) del texto que el OCR obtiene de una
-// captura de Yape o Plin. Es lógica pura para poder probarla sin imágenes.
+// captura de Yape, Plin o de la app de un banco. Es lógica pura para poder probarla sin imágenes.
 //
-// Ejemplos de capturas reales:
-//   Yape:  "¡Yapeaste!  S/ 30  ...  Nro. de operación  01234567"
-//   Plin:  "Pago exitoso  S/ 30.00 ... Código de operación: 123456"
+// Formatos reales vistos:
+//   Yape:        "Nro. de operación  01234567"
+//   Plin (IBK):  "Código de operación  03378963"   (la etiqueta gris a veces el OCR no la ve)
+//   BBVA:        "Número de operación  F8E2E61CB89D" (letras y números)
+//   Scotiabank:  "Número de / operación  784.444.048.0173" (etiqueta en dos líneas, con puntos)
 // El OCR suele confundir letras con dígitos (O→0, l/I→1, S→5, B→8) y perder tildes.
 
-const LABELS = [
-  /n(?:ro|ú|u|º|°|o)?\.?\s*(?:de\s*)?operaci[oó0]n/i,
-  /c[oó0]d(?:igo|\.)?\s*(?:de\s*)?operaci[oó0]n/i,
-  /n[uú]mero\s*(?:de\s*)?operaci[oó0]n/i,
-  /operaci[oó0]n/i,
-];
+/** Etiqueta completa en una línea: «Nro. de operación», «Código de operación», «N° operación»… */
+const LABEL = /(?:\bn(?:ro|ú|u|º|°|o)?\.?|n[uú]mero|c[oó0]d(?:igo|\.)?)\s*(?:de\s*)?operaci[oó0]n|\boperaci[oó0]n\s*(?:n[º°o]\.?|#)/i;
+/** Etiqueta partida en dos líneas: «Número de» … «operación». */
+const LABEL_START = /^(?:n(?:ro|º|°)?\.?|n[uú]mero|c[oó0]d(?:igo|\.)?)\s*(?:de)?\s*:?$/i;
+const LABEL_END = /^operaci[oó0]n\s*:?$/i;
+/** Frases con «operación» que no son la etiqueta. */
+const NOT_LABEL = /tipo\s*de\s*operaci|operaci[oó0]n\s*exitosa|detalle\s*de\s*la\s*operaci/i;
 
 const DIGIT_FIXES: Record<string, string> = { O: "0", o: "0", D: "0", Q: "0", l: "1", I: "1", i: "1", "|": "1", S: "5", s: "5", B: "8", Z: "2", z: "2" };
+/** Tramos de letras y números, con puntos, guiones o espacios sueltos entre medio (784.444.048.0173, 1234 5678). */
+const RUN = /[A-Za-z0-9|](?:[A-Za-z0-9|]|[.\- ](?=[A-Za-z0-9|]))*/g;
 
-function normalizeCandidate(raw: string): string {
-  return raw
-    .split("")
-    .map((ch) => DIGIT_FIXES[ch] ?? ch)
-    .join("")
-    .replace(/[\s-]/g, "");
+/** Convierte un tramo leído en un número de operación, o null si no lo parece. */
+function asOperation(run: string, strict: boolean): string | null {
+  const raw = run.replace(/[\s.\-]/g, "");
+  if (/^[0-9OoDQlIi|SsBZz]+$/.test(raw)) {
+    // Solo dígitos (o letras que el OCR confunde con dígitos).
+    const digits = raw.replace(/./g, (ch) => DIGIT_FIXES[ch] ?? ch);
+    if (!/\d+$/.test(digits) || digits.length < 6 || digits.length > (strict ? 14 : 20)) return null;
+    if (strict) {
+      // Sin etiqueta cerca: se descartan celulares, fechas, montos y números de cuenta.
+      if (/^9\d{8}$/.test(digits) || /^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(run.trim()) || /[.,]\d{2}$/.test(run.trim())) return null;
+      if (!/^[\d.\- ]+$/.test(run.trim())) return null;
+    }
+    return digits;
+  }
+  // Código con letras (BBVA): solo con etiqueta, y con suficientes dígitos para no ser una palabra.
+  if (strict || raw.length < 6 || raw.length > 24) return null;
+  const digits = raw.replace(/\D/g, "").length;
+  return digits >= 4 && digits / raw.length >= 0.3 ? raw.toUpperCase() : null;
 }
+
+const firstIn = (text: string, strict = false) => {
+  for (const m of text.matchAll(RUN)) {
+    const op = asOperation(m[0], strict);
+    if (op) return op;
+  }
+  return null;
+};
 
 /** Devuelve el número de operación más probable, o null si no se encontró. */
 export function extractOperationNumber(text: string): string | null {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-  for (const label of LABELS) {
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!;
-      const match = label.exec(line);
-      if (!match) continue;
-      // El número suele estar en la misma línea, después de la etiqueta, o en la línea siguiente.
-      const after = line.slice(match.index + match[0].length);
-      const candidates = [after, lines[i + 1] ?? "", lines[i + 2] ?? ""];
-      for (const candidate of candidates) {
-        const token = /[:#\s]*([0-9OolISsBZD|\- ]{4,30})/.exec(candidate)?.[1];
-        if (!token) continue;
-        const digits = normalizeCandidate(token);
-        const found = /\d{4,20}/.exec(digits)?.[0];
-        if (found) return found;
-      }
+  // 1. Junto a la etiqueta: en la misma línea, en las dos siguientes o, si la etiqueta va partida, entre sus partes.
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const label = !NOT_LABEL.test(line) && LABEL.exec(line);
+    let near: string[] = [];
+    if (label) near = [line.slice(label.index + label[0].length), lines[i + 1] ?? "", lines[i + 2] ?? ""];
+    else if (LABEL_START.test(line)) {
+      const end = [i + 1, i + 2].find((j) => LABEL_END.test(lines[j] ?? ""));
+      if (end !== undefined) near = [...lines.slice(i + 1, end), lines[end + 1] ?? "", lines[end + 2] ?? ""];
+    }
+    for (const candidate of near) {
+      const op = firstIn(candidate);
+      if (op) return op;
     }
   }
-  return null;
+
+  // 2. Sin etiqueta legible: una línea que sea solo un número largo. Si hay más de una, no se adivina.
+  const alone = [...new Set(lines.filter((l) => /^[\d.\- OoIl|]+$/.test(l)).map((l) => firstIn(l, true)).filter((v): v is string => !!v))];
+  return alone.length === 1 ? alone[0]! : null;
 }
+
+/** Forma con la que se comparan números de operación: sin ceros a la izquierda ni separadores. */
+export const operationKey = (op: string) => op.replace(/[\s.\-]/g, "").toUpperCase().replace(/^0+(?=.)/, "");
 
 // --- Monto ---------------------------------------------------------------------------------------
 //

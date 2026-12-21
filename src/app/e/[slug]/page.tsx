@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Megaphone, Navigation, Users } from "lucide-react";
+import { Camera, CalendarDays, MapPin, Megaphone, Navigation, Users, Video } from "lucide-react";
 import { getPublicEvent, isOpenForPayments } from "@/server/events";
+import { aiReaderConfigured } from "@/server/receipt-ai";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Alert, IconTile, Progress } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
@@ -81,6 +82,20 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </a>
               </div>
             </li>
+            {(event.has_drone || event.has_photos) && (
+              <li className="flex flex-wrap items-center gap-2 p-4">
+                {event.has_drone && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-soft px-3 py-1.5 text-sm font-bold text-violet">
+                    <Video className="size-4" aria-hidden /> Con dron
+                  </span>
+                )}
+                {event.has_photos && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-soft px-3 py-1.5 text-sm font-bold text-sky">
+                    <Camera className="size-4" aria-hidden /> Con fotos
+                  </span>
+                )}
+              </li>
+            )}
             {event.notes && (
               <li className="flex items-start gap-4 p-4">
                 <IconTile icon={Megaphone} tone="sun" />
@@ -110,6 +125,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 plinPhone: event.plin_phone,
                 qrUrl: event.qr_v ? `/api/qr/${event.organizer_id}?v=${event.qr_v}` : null,
               }}
+              aiReader={aiReaderConfigured()}
             />
           )}
         </section>

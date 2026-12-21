@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ImageUp, Loader2, RotateCcw } from "lucide-react";
+import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { compressImage, scanReceipt, type ReceiptScan } from "@/lib/receipt-image";
 import { resolveAmount } from "@/lib/receipt-parse";
@@ -9,13 +10,25 @@ import { Alert, cn } from "./ui";
 
 type State = "idle" | "reading" | "done" | "failed";
 
-/** Captura del pago: la lee en el navegador y decide el monto según el total que toca pagar. */
-export function useReceipt(total: number) {
+interface AiResult {
+  reading: { operationNumber: string | null; amountCents: number | null } | null;
+  token: string | null;
+}
+
+/**
+ * Captura del pago: la lee y decide el monto según el total que toca pagar.
+ * Con `aiUrl`, primero la lee el servidor con IA (más preciso con apps de bancos); si no responde o le falta
+ * algún dato, se completa con el OCR del navegador.
+ */
+export function useReceipt(total: number, aiUrl?: string) {
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<State>("idle");
   const [pct, setPct] = useState(0);
   const [scan, setScan] = useState<ReceiptScan | null>(null);
   const scanId = useRef(0);
+  // La imagen comprimida se guarda: la IA firma su lectura para estos bytes exactos.
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [aiToken, setAiToken] = useState<string | null>(null);
 
   async function pick(selected: File | null | undefined) {
     if (!selected) return;
@@ -23,10 +36,33 @@ export function useReceipt(total: number) {
     const current = () => id === scanId.current;
     setFile(selected);
     setScan(null);
+    setBlob(null);
+    setAiToken(null);
     setPct(0);
     setState("reading");
     try {
-      const result = await scanReceipt(selected, total, (p) => current() && setPct((old) => Math.max(old, p)));
+      let ai: AiResult["reading"] = null;
+      if (aiUrl) {
+        const small = await compressImage(selected);
+        if (!current()) return;
+        setBlob(small);
+        setPct(15);
+        const form = new FormData();
+        form.set("receipt", small, "captura.jpg");
+        const answer = await api<AiResult>(aiUrl, { form }).catch(() => null);
+        if (!current()) return;
+        ai = answer?.reading ?? null;
+        setAiToken(answer?.token ?? null);
+      }
+      const fromAi: ReceiptScan = { operationNumber: ai?.operationNumber ?? null, amounts: ai?.amountCents ? [{ cents: ai.amountCents, trust: "sure" }] : [] };
+      // Si la IA leyó todo, no hace falta el OCR del navegador.
+      const result =
+        fromAi.operationNumber && fromAi.amounts.length
+          ? fromAi
+          : await scanReceipt(selected, total, (p) => current() && setPct((old) => Math.max(old, p))).then((local) => ({
+              operationNumber: fromAi.operationNumber ?? local.operationNumber,
+              amounts: fromAi.amounts.length ? fromAi.amounts : local.amounts,
+            }));
       if (!current()) return;
       setScan(result);
       setState("done");
@@ -47,7 +83,8 @@ export function useReceipt(total: number) {
     mismatch: amountCents !== null && amountCents !== total,
     ready: state === "done" && !!operationNumber && amountCents === total,
     pick,
-    compressed: () => compressImage(file!),
+    aiToken,
+    compressed: async () => blob ?? compressImage(file!),
   };
 }
 

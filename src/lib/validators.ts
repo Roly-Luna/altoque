@@ -104,7 +104,9 @@ export const eventSchema = z
       .int({ error: "Número entero" })
       .min(2, { error: "Mínimo 2 cupos" })
       .max(200, { error: "Máximo 200 cupos" }),
-    notes: optionalText(500, "Las indicaciones"),
+    notes: optionalText(500, "La información extra"),
+    hasDrone: z.boolean().default(false),
+    hasPhotos: z.boolean().default(false),
   })
   .refine((v) => v.startTime !== v.endTime, { path: ["endTime"], error: "La hora de fin debe ser distinta" });
 export type EventInput = z.input<typeof eventSchema>;
@@ -126,42 +128,31 @@ export const MAX_SPOTS = 10;
 const operationNumber = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s-]/g, "").toUpperCase())
+  .transform((v) => v.replace(/[\s.\-]/g, "").toUpperCase())
   .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" }));
 /** Monto leído de la captura. El servidor exige que sea igual al total. */
 const receiptAmountCents = z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" });
 
-export const checkoutSchema = z
-  .object({
-    fullName: text(3, 80, "Tu nombre"),
-    docType: z.enum(DOC_TYPES, { error: "Elige el tipo de documento" }),
-    docNumber: z.string().trim().toUpperCase(),
-    spots: z.coerce.number().int().min(1, { error: "Mínimo 1 cupo" }).max(MAX_SPOTS, { error: `Máximo ${MAX_SPOTS} cupos por pago` }),
-    guests: z.array(z.string().trim().max(60, { error: "Máximo 60 caracteres" })).max(MAX_SPOTS - 1).default([]),
-    method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
-    operationNumber,
-    receiptAmountCents,
-    /** Opcionales: para avisarle al jugador cuando aprueben su pago. */
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(254, { error: "Correo demasiado largo" })
-      .refine((v) => !v || z.email().safeParse(v).success, { error: "Escribe un correo válido o déjalo vacío" })
-      .optional()
-      .transform((v) => (v ? v : null)),
-    phone: optionalPhone,
-    acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
-  })
-  .superRefine((v, ctx) => {
-    const rules: Record<string, [RegExp, string]> = {
-      DNI: [/^\d{8}$/, "El DNI tiene 8 dígitos"],
-      CE: [/^[A-Z0-9]{9,12}$/, "Carné de extranjería: 9 a 12 caracteres"],
-      PASAPORTE: [/^[A-Z0-9]{6,12}$/, "Pasaporte: 6 a 12 letras o números"],
-    };
-    const [pattern, message] = rules[v.docType]!;
-    if (!pattern.test(v.docNumber)) ctx.addIssue({ code: "custom", path: ["docNumber"], message });
-  });
+export const checkoutSchema = z.object({
+  fullName: text(3, 80, "Tu nombre"),
+  spots: z.coerce.number().int().min(1, { error: "Mínimo 1 cupo" }).max(MAX_SPOTS, { error: `Máximo ${MAX_SPOTS} cupos por pago` }),
+  guests: z.array(z.string().trim().max(60, { error: "Máximo 60 caracteres" })).max(MAX_SPOTS - 1).default([]),
+  method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
+  operationNumber,
+  receiptAmountCents,
+  /** Opcional: para avisarle al jugador por correo cuando aprueben su pago. */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254, { error: "Correo demasiado largo" })
+    .refine((v) => !v || z.email().safeParse(v).success, { error: "Escribe un correo válido o déjalo vacío" })
+    .optional()
+    .transform((v) => (v ? v : null)),
+  /** Confirma que es otra persona con el mismo nombre que un pago anterior del evento. */
+  sameNameOk: z.boolean().default(false),
+  acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
+});
 export type CheckoutInput = z.input<typeof checkoutSchema>;
 
 export const reviewSchema = z
@@ -173,16 +164,6 @@ export const reviewSchema = z
     path: ["reason"],
     error: "Indica el motivo para que el participante lo sepa",
   });
-
-// --- DNI de la organizadora ---------------------------------------------------------------
-
-export const dniSchema = z.object({
-  dni: z
-    .string({ error: "Escribe tu DNI" })
-    .trim()
-    .regex(/^\d{8}$/, { error: "El DNI tiene 8 dígitos" }),
-});
-export const dniConfirmSchema = z.object({ token: z.string().min(10).max(1000) });
 
 // --- Perfil / datos de cobro ------------------------------------------------------------
 

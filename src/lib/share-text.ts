@@ -2,9 +2,8 @@
 import { TIME_ZONE, formatMoney } from "./format";
 
 /** Enlace para abrir WhatsApp con el mensaje. api.whatsapp.com conserva los emojis (wa.me los rompe en algunos equipos). */
-export function whatsappLink(text: string, phone?: string | null): string {
-  const to = phone ? `phone=51${phone.replace(/\D/g, "").slice(-9)}&` : "";
-  return `https://api.whatsapp.com/send?${to}text=${encodeURIComponent(text.normalize("NFC"))}`;
+export function whatsappLink(text: string): string {
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text.normalize("NFC"))}`;
 }
 
 const parts = (d: Date | string) => {
@@ -53,6 +52,8 @@ export interface AnnouncementInput {
   plinPhone?: string | null;
   holder?: string | null;
   notes?: string | null;
+  hasDrone?: boolean;
+  hasPhotos?: boolean;
   free: number;
   url: string;
 }
@@ -68,6 +69,8 @@ export function announcementText(e: AnnouncementInput): string {
     e.mapsUrl && `📍 ${e.mapsUrl}`,
     pay && `📱 ${pay}${e.holder ? ` - ${e.holder.toUpperCase()}` : ""}`,
     `💰 Cuota ${soles(e.priceCents)}`,
+    e.hasDrone && "📹 DRON",
+    e.hasPhotos && "📸 FOTOS",
     e.notes && e.notes.split("\n").map((l) => l.trim()).filter(Boolean).join("\n"),
     e.free > 0 ? `🔥 Quedan ${e.free} ${e.free === 1 ? "cupo" : "cupos"}` : "⛔ Cupos llenos",
     "🚨 PRIORIDAD POR PAGO",
@@ -125,9 +128,4 @@ export function rosterText(r: RosterInput): string {
     `✅ Pagó (${paid})${pending ? ` · ⏳ Por confirmar (${pending})` : ""}`,
     free > 0 ? `🔥 Quedan ${free} ${free === 1 ? "cupo" : "cupos"} 👉 ${r.url}` : "⛔ Lista llena",
   ].join("\n");
-}
-
-/** Aviso al jugador cuando su pago fue aprobado. */
-export function approvedText(p: { name: string; event: string; when: string; url: string }): string {
-  return `¡Hola ${p.name.split(" ")[0]}! ✅ Tu pago para *${p.event}* fue confirmado. Ya estás en la lista.\n🗓️ ${p.when}\nTu comprobante: ${p.url}`;
 }

@@ -12,7 +12,7 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
 
   let initial: EventFormValues = {
     name: "", venue: "", address: "", district: "", mapsUrl: "", fieldLabel: "", courtLabel: "", modality: "",
-    date: "", startTime: "20:00", endTime: "21:00", price: "", capacity: "14", notes: "",
+    date: "", startTime: "20:00", endTime: "21:00", price: "", capacity: "14", notes: "", hasDrone: false, hasPhotos: false,
   };
   let photoUrl: string | undefined;
   let reused: string | null = null;
@@ -37,6 +37,8 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
         courtLabel: source.court_label ?? "",
         modality: source.modality ?? "",
         notes: source.notes ?? "",
+        hasDrone: source.has_drone,
+        hasPhotos: source.has_photos,
       };
     }
   }

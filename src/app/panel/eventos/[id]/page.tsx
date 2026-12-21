@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ExternalLink, Pencil, Repeat2 } from "lucide-react";
+import { Banknote, CalendarDays, Camera, ExternalLink, MapPin, Pencil, Repeat2, Video } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
 import { getOwnedEventWithStats } from "@/server/events";
 import { listRegistrations } from "@/server/registrations";
@@ -37,6 +37,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     plinPhone: organizer.plin_phone,
     holder: organizer.holder_name,
     notes: event.notes,
+    hasDrone: event.has_drone,
+    hasPhotos: event.has_photos,
     free: event.capacity - event.taken,
     url,
   });
@@ -54,7 +56,25 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             {event.name} <StatusBadge status={badge} />
           </span>
         }
-        text={`${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)} · ${place} · ${formatMoney(event.price_cents)} por persona`}
+        text={
+          <ul className="mt-1 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 [&>li]:flex [&>li]:items-center [&>li]:gap-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-fg">
+            <li>
+              <CalendarDays aria-hidden /> {formatDay(event.starts_at)} · {formatTimeRange(event.starts_at, event.ends_at)}
+            </li>
+            <li>
+              <MapPin aria-hidden /> {place}
+            </li>
+            <li>
+              <Banknote aria-hidden /> {formatMoney(event.price_cents)} por persona
+            </li>
+            {(event.has_drone || event.has_photos) && (
+              <li>
+                {event.has_drone ? <Video aria-hidden /> : <Camera aria-hidden />}
+                {[event.has_drone && "Con dron", event.has_photos && "Con fotos"].filter(Boolean).join(" · ")}
+              </li>
+            )}
+          </ul>
+        }
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
@@ -100,9 +120,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         <div className="min-w-0 space-y-6">
           <RegistrationsList
             registrations={registrations.map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null }))}
-            eventName={event.name}
-            origin={new URL(url).origin}
-            when={`${formatDay(event.starts_at)}, ${formatTimeRange(event.starts_at, event.ends_at)} · ${place}`}
           />
           {(live || entries.length > 0) && <RosterCard entries={entries} capacity={event.capacity} text={roster} />}
         </div>

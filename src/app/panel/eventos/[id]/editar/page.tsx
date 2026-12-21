@@ -35,6 +35,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           courtLabel: event.court_label ?? "",
           modality: event.modality ?? "",
           notes: event.notes ?? "",
+          hasDrone: event.has_drone,
+          hasPhotos: event.has_photos,
         }}
       />
     </div>
