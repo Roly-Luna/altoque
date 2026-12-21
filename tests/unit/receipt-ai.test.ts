@@ -58,7 +58,9 @@ describe("lectura de capturas con IA", () => {
     expect(paidAtFrom("2026-12-20", "12:32 PM", now)?.toISOString()).toBe("2026-12-20T17:32:00.000Z");
     expect(paidAtFrom("2026-12-20", "12:05 AM", now)?.toISOString()).toBe("2026-12-20T05:05:00.000Z");
     expect(paidAtFrom("2026-12-25", "08:00 PM", now)).toBeNull();
-    expect(paidAtFrom("2020-01-01", null, now)).toBeNull();
+    // Una captura de hace años conserva su fecha, para poder advertirla.
+    expect(paidAtFrom("2020-01-01", null, now)?.toISOString()).toBe("2020-01-01T17:00:00.000Z");
+    expect(paidAtFrom("2010-01-01", null, now)).toBeNull();
     expect(paidAtFrom(null, "11:55 AM", now)).toBeNull();
   });
 

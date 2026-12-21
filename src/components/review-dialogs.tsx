@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
 import { Dialog } from "./dialog";
 import { Alert, Button, Input, cn } from "./ui";
@@ -22,9 +22,10 @@ interface ActionProps {
 }
 
 /** Captura ampliada con los datos que hay que buscar en Yape o Plin. */
-export function ReceiptDialog({ payment: p, src, busy, error, onClose, onApprove, onReject }: ActionProps & { src: string; onApprove: () => void; onReject: () => void }) {
+export function ReceiptDialog({ payment: p, src, busy, error, onClose, warning, onApprove, onReject }: ActionProps & { src: string; warning?: ReactNode; onApprove: () => void; onReject: () => void }) {
   return (
     <Dialog onClose={onClose} title={`Captura de ${p.payer}`}>
+      {warning}
       <p>
         Busca en tu {p.method === "YAPE" ? "Yape" : "Plin"} la operación <strong className="font-mono">{p.operation_number}</strong> por <strong>{formatMoney(p.amount_cents)}</strong>.
       </p>
@@ -51,13 +52,14 @@ export function ReceiptDialog({ payment: p, src, busy, error, onClose, onApprove
 
 const QUICK_REASONS = ["No llegó el pago", "Monto incorrecto", "Número de operación no coincide"];
 
-export function RejectDialog({ payment, text, busy, error, onClose, onReject }: ActionProps & { text: string; onReject: (reason: string) => void }) {
-  const [reason, setReason] = useState("");
+/** suggestedReason: motivo ya elegido al abrir; se puede cambiar. */
+export function RejectDialog({ payment, text, suggestedReason, busy, error, onClose, onReject }: ActionProps & { text: string; suggestedReason?: string; onReject: (reason: string) => void }) {
+  const [reason, setReason] = useState(suggestedReason ?? "");
   return (
     <Dialog onClose={onClose} title={`Rechazar pago de ${payment.payer}`}>
       <p className="text-muted-fg">{text}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        {QUICK_REASONS.map((q) => (
+        {(suggestedReason ? [suggestedReason, ...QUICK_REASONS] : QUICK_REASONS).map((q) => (
           <button
             key={q}
             type="button"
