@@ -26,6 +26,9 @@ export interface RegistrationRow {
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
+  /** Contacto opcional del jugador: solo lo ve quien organiza. */
+  phone: string | null;
+  email: string | null;
   created_at: Date;
   reviewed_at: Date | null;
 }
@@ -75,8 +78,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
            (event_id, organizer_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents,
-            method, operation_number, receipt, receipt_mime, terms_accepted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
+            method, operation_number, receipt, receipt_mime, email, phone, terms_accepted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now())
          RETURNING code`,
         [
           event.id,
@@ -92,6 +95,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           data.operationNumber,
           receipt.buffer,
           receipt.mime,
+          data.email,
+          data.phone,
         ],
       );
       return { code: inserted.rows[0]!.code };
@@ -143,7 +148,7 @@ export async function listRegistrations(organizerId: string, eventId: string) {
   assertUuid(eventId, "El evento");
   return query<RegistrationRow>(
     `SELECT id, event_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents, method,
-            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, created_at, reviewed_at
+            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, phone, email, created_at, reviewed_at
        FROM registrations WHERE event_id = $1 AND organizer_id = $2
       ORDER BY (status = 'PENDING') DESC, created_at ASC`,
     [eventId, organizerId],

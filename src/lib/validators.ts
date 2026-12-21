@@ -141,6 +141,16 @@ export const checkoutSchema = z
     method: z.enum(METHODS, { error: "Elige Yape o Plin" }),
     operationNumber,
     receiptAmountCents,
+    /** Opcionales: para avisarle al jugador cuando aprueben su pago. */
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(254, { error: "Correo demasiado largo" })
+      .refine((v) => !v || z.email().safeParse(v).success, { error: "Escribe un correo válido o déjalo vacío" })
+      .optional()
+      .transform((v) => (v ? v : null)),
+    phone: optionalPhone,
     acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
   })
   .superRefine((v, ctx) => {
@@ -163,6 +173,16 @@ export const reviewSchema = z
     path: ["reason"],
     error: "Indica el motivo para que el participante lo sepa",
   });
+
+// --- DNI de la organizadora ---------------------------------------------------------------
+
+export const dniSchema = z.object({
+  dni: z
+    .string({ error: "Escribe tu DNI" })
+    .trim()
+    .regex(/^\d{8}$/, { error: "El DNI tiene 8 dígitos" }),
+});
+export const dniConfirmSchema = z.object({ token: z.string().min(10).max(1000) });
 
 // --- Perfil / datos de cobro ------------------------------------------------------------
 
