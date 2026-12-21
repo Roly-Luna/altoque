@@ -63,8 +63,9 @@ export interface Env {
   SMTP?: { host: string; port: number; user?: string; pass?: string; from: string };
   /** Solo local: los correos se entregan al emulador para verlos en /correos. */
   MAIL_CAPTURE_URL?: string;
-  /** Token de decolecta.com para mostrar el nombre del DNI (opcional). */
-  DNI_API_TOKEN?: string;
+  /** Lectura de capturas con IA (Adaption Labs). Opcional: sin ella se usa el OCR del navegador. */
+  ADAPTION_API_KEY?: string;
+  ADAPTION_BASE_URL: string;
 }
 
 export function env(): Env {
@@ -83,7 +84,8 @@ export function env(): Env {
     RECEIPT_RETENTION_DAYS: days("RECEIPT_RETENTION_DAYS", 7),
     SMTP: smtp(),
     MAIL_CAPTURE_URL: read("MAIL_CAPTURE_URL"),
-    DNI_API_TOKEN: read("DNI_API_TOKEN"),
+    ADAPTION_API_KEY: read("ADAPTION_API_KEY"),
+    ADAPTION_BASE_URL: (originOf(read("ADAPTION_BASE_URL")) ?? "https://api.prod.adaptionlabs.ai").replace(/\/+$/, ""),
   };
 }
 
@@ -103,7 +105,7 @@ export function configIssues(): string[] {
 /** Funciones opcionales: se informan en /api/health sin marcar la configuración como incompleta. */
 export function optionalFeatures() {
   const e = env();
-  return { email: e.SMTP ? "on" : e.MAIL_CAPTURE_URL ? "local" : "off", dniLookup: e.DNI_API_TOKEN ? "on" : "off" };
+  return { email: e.SMTP ? "on" : e.MAIL_CAPTURE_URL ? "local" : "off", receiptAI: e.ADAPTION_API_KEY ? "on" : "off" };
 }
 
 export function googleConfigured() {

@@ -70,12 +70,6 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
             <dd>{players.join(", ")}</dd>
           </div>
           <div>
-            <dt>Documento</dt>
-            <dd>
-              {payment.doc_type} ···{payment.doc_last}
-            </dd>
-          </div>
-          <div>
             <dt>Pagado con</dt>
             <dd>
               {payment.method === "YAPE" ? "Yape" : "Plin"} · Op. {payment.operation_number}

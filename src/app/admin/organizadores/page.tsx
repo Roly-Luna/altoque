@@ -16,7 +16,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
         <form role="search" className="flex w-full gap-2 sm:w-96">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-fg" aria-hidden />
-            <Input name="q" defaultValue={search} placeholder="Nombre, correo o DNI" aria-label="Buscar organizador" className="h-11 pl-10" />
+            <Input name="q" defaultValue={search} placeholder="Nombre o correo" aria-label="Buscar organizador" className="h-11 pl-10" />
           </div>
           <Button type="submit">Buscar</Button>
         </form>
@@ -39,7 +39,6 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="truncate font-bold">{o.name}</p>
                   <p className="truncate text-sm text-muted-fg">{o.email}</p>
-                  <p className="truncate text-sm text-muted-fg">{o.dni ? `DNI ${o.dni}${o.dni_name ? ` · ${o.dni_name}` : " · sin nombre verificado"}` : "Sin DNI"}</p>
                 </div>
                 <p className="text-sm text-muted-fg">
                   {o.events} eventos · {o.tournaments} torneos · desde {formatShortDay(o.created_at)}
