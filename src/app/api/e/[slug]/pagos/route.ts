@@ -23,6 +23,7 @@ export const POST = publicRoute<{ slug: string }>(async ({ req, params }) => {
       receiptAmountCents: ai?.amountCents ?? form.get("receiptAmountCents"),
       email: form.get("email") ?? "",
       sameNameOk: form.get("sameNameOk") === "true",
+      keepers: form.getAll("keepers").map((k) => String(k)),
       acceptTerms: form.get("acceptTerms") === "true",
     },
     receipt,

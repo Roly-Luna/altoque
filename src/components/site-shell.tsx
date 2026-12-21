@@ -44,7 +44,8 @@ export function SiteFooter() {
           <Link href="/eventos">Eventos</Link>
           <Link href="/precios">Precios</Link>
           <Link href="/ayuda">Ayuda</Link>
-          <Link href="/terminos">Términos y privacidad</Link>
+          <Link href="/terminos">Términos</Link>
+          <Link href="/privacidad">Privacidad</Link>
         </nav>
       </div>
     </footer>

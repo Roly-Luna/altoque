@@ -12,26 +12,66 @@ import { env } from "./env";
 export interface Mail {
   to: string;
   subject: string;
-  /** Párrafos del cuerpo, en texto plano (se escapan en la versión HTML). */
+  /** Titular grande del correo. */
+  title?: string;
+  /** Párrafos del cuerpo. **texto** sale en negrita; todo lo demás se escapa. */
   lines: string[];
+  /** Datos clave en una tabla: [etiqueta, valor]. */
+  details?: [string, string][];
+  /** Lista numerada (p. ej. quiénes van al partido). */
+  list?: { title: string; items: string[] };
   action?: { label: string; url: string };
+  /** Por qué recibe el correo (pie). */
+  note?: string;
 }
 
 const TIMEOUT_MS = 6000;
 const g = globalThis as unknown as { __altoqueMailer?: ReturnType<typeof nodemailer.createTransport>; __altoqueOutbox?: Mail[] };
 
 const escape = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Escapa y convierte **texto** en negrita. */
+const rich = (v: string) => escape(v).replace(/\*\*(.+?)\*\*/g, '<strong style="color:#0a2015">$1</strong>');
+const plain = (v: string) => v.replace(/\*\*(.+?)\*\*/g, "$1");
+
+const FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 export function renderMail(mail: Mail) {
-  const text = [...mail.lines, mail.action && `${mail.action.label}: ${mail.action.url}`, "Al Toque"].filter(Boolean).join("\n\n");
-  const paragraphs = mail.lines.map((l) => `<p style="margin:0 0 14px;line-height:1.5">${escape(l)}</p>`).join("");
-  const button = mail.action
-    ? `<p style="margin:22px 0"><a href="${escape(mail.action.url)}" style="background:#16a34a;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block">${escape(mail.action.label)}</a></p>`
+  const text = [
+    mail.title,
+    ...mail.lines.map(plain),
+    mail.details?.map(([k, v]) => `${k}: ${v}`).join("\n"),
+    mail.list && [mail.list.title, ...mail.list.items.map((item, i) => `${i + 1}. ${item}`)].join("\n"),
+    mail.action && `${mail.action.label}: ${mail.action.url}`,
+    "Al Toque",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const title = mail.title ? `<h1 style="margin:0 0 14px;font-size:24px;line-height:1.25;color:#0a2015">${escape(mail.title)}</h1>` : "";
+  const paragraphs = mail.lines.map((l) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#24382d">${rich(l)}</p>`).join("");
+  const details = mail.details?.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;background:#f3faf5;border-radius:12px">${mail.details
+        .map(
+          ([k, v], i) =>
+            `<tr><td style="padding:10px 14px;font-size:14px;color:#476053;${i ? "border-top:1px solid #d2e5d9;" : ""}white-space:nowrap;vertical-align:top">${escape(k)}</td><td style="padding:10px 14px;font-size:15px;font-weight:700;color:#0a2015;text-align:right;${i ? "border-top:1px solid #d2e5d9;" : ""}">${escape(v)}</td></tr>`,
+        )
+        .join("")}</table>`
     : "";
-  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#f4f4f5;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#18181b">
-<div style="max-width:520px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:16px;padding:24px">
-<p style="margin:0 0 18px;font-weight:800;font-size:18px">⚽ Al Toque</p>${paragraphs}${button}</div>
-<p style="color:#71717a;font-size:12px;margin:16px 4px">Recibes este correo por un pago registrado en Al Toque.</p></div></body></html>`;
+  const list = mail.list
+    ? `<p style="margin:4px 0 8px;font-size:15px;font-weight:800;color:#0a2015">${escape(mail.list.title)}</p><ol style="margin:0 0 18px;padding-left:22px;font-size:15px;line-height:1.7;color:#24382d">${mail.list.items
+        .map((item) => `<li>${escape(item)}</li>`)
+        .join("")}</ol>`
+    : "";
+  const button = mail.action
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 6px"><tr><td style="background:#067a46;border-radius:999px"><a href="${escape(mail.action.url)}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-size:16px;font-weight:800;text-decoration:none">${escape(mail.action.label)} →</a></td></tr></table>`
+    : "";
+  const note = escape(mail.note ?? "Recibes este correo por un pago registrado en Al Toque.");
+  const html = `<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;background:#e9f3ec;${FONT};color:#0a2015">
+<div style="max-width:560px;margin:0 auto;padding:24px 14px">
+<div style="background:#067a46;border-radius:18px 18px 0 0;padding:18px 24px"><span style="font-size:20px;font-weight:800;color:#ffffff">⚽ Al Toque</span><span style="font-size:20px;font-weight:800;color:#c8f536">.</span></div>
+<div style="background:#ffffff;border-radius:0 0 18px 18px;padding:26px 24px">${title}${paragraphs}${details}${list}${button}</div>
+<p style="color:#476053;font-size:12px;line-height:1.5;margin:16px 6px">${note}</p></div></body></html>`;
   return { text, html };
 }
 

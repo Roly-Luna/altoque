@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireOrganizer } from "@/server/session";
-import { getOwnedEventWithStats } from "@/server/events";
+import { getOwnedEventWithStats, listEventTeams } from "@/server/events";
 import { isAppError } from "@/server/errors";
 import { EventForm } from "@/components/event-form";
 import { PageHeader } from "@/components/ui";
@@ -12,6 +12,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const event = await getOwnedEventWithStats(organizer.id, id).catch((e) => (isAppError(e) ? null : Promise.reject(e)));
   if (!event) notFound();
   const start = toLimaParts(event.starts_at);
+  const teams = await listEventTeams(event.id);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -37,6 +38,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           notes: event.notes ?? "",
           hasDrone: event.has_drone,
           hasPhotos: event.has_photos,
+          teams: teams.map((t) => ({ name: t.name ?? "", fullPaid: t.full_paid })),
         }}
       />
     </div>

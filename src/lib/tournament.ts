@@ -88,6 +88,8 @@ export interface StandingMatch {
   away_team_id: string;
   home_goals: number | null;
   away_goals: number | null;
+  /** En juego: todavía no cuenta en la tabla. */
+  live?: boolean;
 }
 
 export interface StandingRow<T> {
@@ -119,7 +121,7 @@ export function computeStandings<T extends { id: string; name: string }>(teams: 
     } else row.lost += 1;
   };
   for (const m of matches) {
-    if (m.home_goals === null || m.away_goals === null) continue;
+    if (m.home_goals === null || m.away_goals === null || m.live) continue;
     add(m.home_team_id, m.home_goals, m.away_goals);
     add(m.away_team_id, m.away_goals, m.home_goals);
   }
@@ -130,4 +132,57 @@ export function computeStandings<T extends { id: string; name: string }>(teams: 
       b.goalsFor - a.goalsFor ||
       a.team.name.localeCompare(b.team.name, "es"),
   );
+}
+
+export interface LiveState {
+  phase: "before" | "playing" | "break" | "finished";
+  /** Partido en juego (índice), si hay. */
+  current: number | null;
+  /** Próximo partido (índice), si hay. */
+  next: number | null;
+  /** Minuto de juego del partido actual (1 en adelante). */
+  minute: number;
+  /** Momento en que termina el partido actual o empieza el próximo. */
+  until: Date | null;
+}
+
+/**
+ * Qué pasa ahora en el torneo. Manda el partido marcado «en vivo»; si no hay, se guía por el horario
+ * (corrido por el atraso). Como en la cancha: si un partido se adelantó y ya tiene resultado, se pasa al siguiente.
+ */
+export function liveState(
+  matches: { home_goals: number | null; live?: boolean }[],
+  t: { startsAt: Date; minutes: number; breakMinutes: number; delayMinutes: number },
+  now = new Date(),
+): LiveState {
+  const base = new Date(t.startsAt.getTime() + t.delayMinutes * 60_000);
+  const start = (i: number) => matchStart(base, i, t.minutes, t.breakMinutes);
+  const end = (i: number) => new Date(start(i).getTime() + t.minutes * 60_000);
+  const done = (i: number) => matches[i]!.home_goals !== null && !matches[i]!.live;
+  const firstPending = () => {
+    const i = matches.findIndex((m, j) => !done(j));
+    return i === -1 ? null : i;
+  };
+  const minuteOf = (i: number) => Math.min(Math.max(Math.floor((now.getTime() - start(i).getTime()) / 60_000) + 1, 1), t.minutes);
+
+  const flagged = matches.findIndex((m) => m.live);
+  if (flagged !== -1) {
+    const next = matches.findIndex((m, j) => j > flagged && !done(j));
+    return { phase: "playing", current: flagged, next: next === -1 ? null : next, minute: minuteOf(flagged), until: end(flagged) };
+  }
+  const pending = firstPending();
+  if (pending === null) return { phase: "finished", current: null, next: null, minute: 0, until: null };
+  if (now < start(pending)) return { phase: pending === 0 ? "before" : "break", current: null, next: pending, minute: 0, until: start(pending) };
+  if (now < end(pending)) {
+    const next = matches.findIndex((m, j) => j > pending && !done(j));
+    return { phase: "playing", current: pending, next: next === -1 ? null : next, minute: minuteOf(pending), until: end(pending) };
+  }
+  // El horario ya pasó y falta el resultado: se muestra como «por jugarse» hasta que lo anoten.
+  return { phase: "break", current: null, next: pending, minute: 0, until: null };
+}
+
+/** Es el día del torneo (desde 3 h antes hasta 3 h después): se muestra el panel en vivo. */
+export function isTournamentDay(t: { starts_at: Date; ends_at: Date }, now = new Date()) {
+  const margin = 3 * 3600_000;
+  return now.getTime() > t.starts_at.getTime() - margin && now.getTime() < t.ends_at.getTime() + margin;
 }

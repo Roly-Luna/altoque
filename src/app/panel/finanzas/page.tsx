@@ -32,7 +32,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const href = (p: Period, d: string) => `/panel/finanzas?ver=${p}&fecha=${d}`;
   const arrow = "surface surface-link inline-flex size-11 items-center justify-center";
 
-  const yapeShare = totals.collected > 0 ? (totals.yape / totals.collected) * 100 : 0;
+  const share = (cents: number) => (totals.collected > 0 ? (cents / totals.collected) * 100 : 0);
 
   return (
     <div className="space-y-6">
@@ -78,8 +78,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <p className="font-display mt-1 text-5xl font-extrabold tabular">{formatMoney(totals.collected)}</p>
               {totals.collected > 0 && (
                 <div className="mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
-                  {totals.yape > 0 && <span className="bg-lime" style={{ width: `${yapeShare}%` }} />}
-                  {totals.plin > 0 && <span className="flex-1 bg-[#8fdcff]" />}
+                  {totals.yape > 0 && <span className="bg-lime" style={{ width: `${share(totals.yape)}%` }} />}
+                  {totals.plin > 0 && <span className="bg-[#8fdcff]" style={{ width: `${share(totals.plin)}%` }} />}
+                  {totals.direct > 0 && <span className="flex-1 bg-white/70" />}
                 </div>
               )}
               <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold tabular">
@@ -89,6 +90,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <span className="flex items-center gap-2">
                   <span className="size-2.5 rounded-full bg-[#8fdcff]" aria-hidden /> Plin {formatMoney(totals.plin)}
                 </span>
+                {totals.direct > 0 && (
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full bg-white/70" aria-hidden /> Directo {formatMoney(totals.direct)}
+                  </span>
+                )}
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -120,7 +126,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-display text-lg font-extrabold tabular">{formatMoney(e.yape_cents + e.plin_cents)}</p>
+                      <p className="font-display text-lg font-extrabold tabular">{formatMoney(e.yape_cents + e.plin_cents + e.direct_cents)}</p>
                       {e.pending_cents > 0 && <p className="text-xs font-semibold text-warn">+{formatMoney(e.pending_cents)} por validar</p>}
                       {e.status === "CANCELED" && <StatusBadge status="CANCELED" />}
                     </div>

@@ -13,15 +13,16 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 |---|---|
 | `/eventos` | Explorador público: búsqueda y filtros por distrito, fecha y precio. Lista todos los eventos abiertos. |
 | `/e/<slug>` | Página del evento: campo y cancha, Google Maps, foto de la cancha y pago. |
-| `/p/<código>` | Estado del pago para el jugador. |
-| `/t/<slug>` | Torneo público: tabla de posiciones y partidos. |
+| `/p/<código>` | Estado del pago para el jugador y la lista de quiénes van. |
+| `/t/<slug>` | Torneo público: marcador en vivo, tabla de posiciones y partidos. |
 | `/panel` | Eventos: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
 | `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
 | `/panel/plan` | Plan del organizador: estado, precios, pago con captura e historial. |
-| `/admin` | **Solo la empresa:** aprobar pagos de planes, ver organizadores, y definir Yape, Plin, QR y precios. |
+| `/admin` | **Solo la empresa:** aprobar pagos de planes, ver organizadores (regalar o quitar días de prueba y pases), y definir Yape, Plin, QR, precios y días de prueba gratis. |
 | `/precios`, `/ayuda` | Precios públicos y preguntas frecuentes. |
+| `/terminos`, `/privacidad` | Términos y condiciones, y política de privacidad (Ley N.º 29733). |
 
 **Pago.** El número de operación y el monto se leen de la captura en el navegador y no se pueden editar. Si el monto no es igual a precio × cupos, el pago no se envía; el servidor lo vuelve a comprobar. Esa lectura ocurre en el dispositivo del jugador, así que no reemplaza la revisión: quien organiza confirma cada pago en su app.
 
@@ -35,11 +36,21 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 **Avisos.** Llegan correos a quien organiza por cada pago («nuevo pago por validar»), al jugador si dejó su correo («recibimos tu pago» y luego «ya estás en la lista» o el motivo del rechazo) y a la empresa por cada pago de plan. La página `/p/<código>` se actualiza sola mientras el pago está por validar.
 
-**Compartir.** El anuncio sale con el formato de los grupos (🗓️ día, 🏟️ lugar, 🕗 hora, 📱 Yape/Plin y titular, 💰 cuota, 🚨 prioridad por pago, 👉 link). La «Lista de jugadores» numera a quienes pagaron ✅, a quienes faltan confirmar ⏳ y los cupos libres, y se manda por WhatsApp o se copia. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
+**Compartir.** El anuncio es corto (📅 día, 🕖 hora, 📍 lugar, 🗺️ Maps, 💰 precio, 🆚 equipos, 🔥 cupos, link) y **no lleva el Yape ni el Plin**: todos pagan desde el link. La «Lista de jugadores» sale al estilo de los grupos: numera a quienes pagaron ✅, a quienes faltan ⏳, los arqueros 🧤, los cupos libres y, al final, el rival que pagó completo (🆚). Se manda por WhatsApp o se copia.
+
+**Equipos y arqueros.** Un evento tiene de 2 a 8 equipos (2 por defecto), con nombre opcional. Si un equipo ya pagó completo por fuera, se marca y sus cupos (cupos ÷ equipos) quedan reservados: por el link solo se inscriben los demás. El jugador marca 🧤 si va al arco (él o sus invitados) y quien organiza lo cambia con un toque. «Sortear equipos» reparte la lista en los equipos libres, un arquero por equipo.
+
+**Jugadores a mano.** Para quien pagó en efectivo o por fuera: «Agregar jugador» lo suma a la lista como pagado (método «Pagó directo», sin captura). En Finanzas sale como «Directo». Se puede quitar; los pagos con captura no se borran, se rechazan.
+
+**Quiénes van.** La página del evento y la del pago del jugador muestran la lista con el nombre corto («Carlos R.»), ✅/⏳ y 🧤, sin correos, montos ni capturas. Al aprobar un pago, el correo al jugador incluye esa lista. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
 
 **Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
 
 **Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
+
+**Torneo en vivo.** «Empezar en vivo» pone el partido 0 – 0 y corre el horario para que empiece ahora; «+ Gol» y «−» actualizan el marcador y «Terminar partido» lo cierra (el partido en vivo no cuenta en la tabla hasta terminar). El día del torneo, la página pública muestra el partido en juego con minuto y tiempo restante, el próximo partido y un aviso «¡GOOOL!», y se actualiza sola. El horario se ajusta con «Empieza ahora», ±1 min, +5 min o «A tiempo», y «Reiniciar resultados» limpia las pruebas.
+
+**Prueba gratis.** La empresa elige en Ajustes cuántos días gratis tienen las cuentas nuevas (si no, `TRIAL_DAYS`) y puede aplicarlo a quienes están en prueba ahora. En Organizadores, «Ajustar» regala o quita días y regala pases.
 
 ## Planes y cuenta de la empresa
 

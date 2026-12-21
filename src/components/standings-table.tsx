@@ -4,7 +4,7 @@ import { TeamBadge } from "./team-badge";
 
 export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: MatchRow[] }) {
   const rows = computeStandings(teams, matches);
-  const finished = matches.length > 0 && matches.every((m) => m.home_goals !== null);
+  const finished = matches.length > 0 && matches.every((m) => m.home_goals !== null && !m.live);
   return (
     <div className="space-y-3">
       {finished && (
@@ -62,7 +62,7 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-fg">Victoria 3 puntos, empate 1. Desempate: diferencia de goles y goles a favor.</p>
+      <p className="text-sm text-muted-fg">Victoria 3 puntos, empate 1. Desempate: diferencia de goles y goles a favor. El partido en vivo cuenta al terminar.</p>
     </div>
   );
 }

@@ -47,6 +47,9 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
   const [guests, setGuests] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod>(payee.yapePhone ? "YAPE" : "PLIN");
   const [email, setEmail] = useState("");
+  /** Quiénes juegan de arquero: 0 = quien paga, 1.. = invitados. */
+  const [keepers, setKeepers] = useState<number[]>([]);
+  const toggleKeeper = (i: number) => setKeepers((k) => (k.includes(i) ? k.filter((x) => x !== i) : [...k, i]));
   /** Mensaje del servidor cuando ya hay alguien con ese nombre en el evento. */
   const [sameName, setSameName] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -64,6 +67,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
     setSpots(value);
     setFormError(null);
     setGuests((g) => g.slice(0, value - 1));
+    setKeepers((k) => k.filter((i) => i < value));
   }
 
   async function submit(event: React.FormEvent) {
@@ -108,6 +112,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
       form.set("receiptAmountCents", String(receipt.amountCents));
       form.set("email", email);
       form.set("sameNameOk", String(sameNameOk));
+      for (const k of keepers) form.append("keepers", String(k));
       form.set("acceptTerms", String(acceptTerms));
       form.set("receipt", image, "captura.jpg");
       if (receipt.aiToken) form.set("aiToken", receipt.aiToken);
@@ -139,6 +144,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
             aria-invalid={!!errors.fullName}
           />
         </Field>
+        <KeeperToggle checked={keepers.includes(0)} onChange={() => toggleKeeper(0)} label="Juego de arquero" />
         <Field label="Tu correo (opcional)" htmlFor="email" error={errors.email} hint="Te avisamos cuando confirmen tu pago.">
           <Input
             id="email"
@@ -173,22 +179,24 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         {errors.spots && <p className="text-sm font-medium text-bad">{errors.spots}</p>}
         {spots > 1 && (
           <div className="space-y-2">
-            <p className="text-sm text-muted-fg">¿Cómo se llaman? Es opcional.</p>
+            <p className="text-sm text-muted-fg">¿Cómo se llaman? Es opcional. Toca 🧤 si alguno es arquero.</p>
             {Array.from({ length: spots - 1 }, (_, i) => (
-              <Input
-                key={i}
-                aria-label={`Nombre del invitado ${i + 1}`}
-                placeholder={`Invitado ${i + 1}`}
-                maxLength={60}
-                value={guests[i] ?? ""}
-                onChange={(e) =>
-                  setGuests((g) => {
-                    const copy = [...g];
-                    copy[i] = e.target.value;
-                    return copy;
-                  })
-                }
-              />
+              <div key={i} className="flex items-center gap-2">
+                <Input
+                  aria-label={`Nombre del invitado ${i + 1}`}
+                  placeholder={`Invitado ${i + 1}`}
+                  maxLength={60}
+                  value={guests[i] ?? ""}
+                  onChange={(e) =>
+                    setGuests((g) => {
+                      const copy = [...g];
+                      copy[i] = e.target.value;
+                      return copy;
+                    })
+                  }
+                />
+                <KeeperToggle compact checked={keepers.includes(i + 1)} onChange={() => toggleKeeper(i + 1)} label={`Invitado ${i + 1} es arquero`} />
+              </div>
             ))}
           </div>
         )}
@@ -207,11 +215,11 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2.5">
             <Undo2 className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-            <strong>No se hacen cambios ni devoluciones.</strong>
+            <strong>Si el partido se cancela, quien organiza te devuelve tu dinero.</strong>
           </li>
           <li className="flex items-start gap-2.5">
             <Lock className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
-            Tus datos y tu captura solo los ve quien organiza.
+            Tu captura y tu correo solo los ve quien organiza. En la lista sale tu nombre corto.
           </li>
         </ul>
         <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
@@ -219,7 +227,11 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
           <span>
             Acepto los{" "}
             <a href="/terminos" target="_blank" className="font-bold text-primary underline">
-              términos y condiciones
+              términos
+            </a>{" "}
+            y la{" "}
+            <a href="/privacidad" target="_blank" className="font-bold text-primary underline">
+              política de privacidad
             </a>
           </span>
         </label>
@@ -252,5 +264,29 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Marca de arquero: un botón que se prende y se apaga. */
+export function KeeperToggle({ checked, onChange, label, compact }: { checked: boolean; onChange: () => void; label: string; compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={compact ? label : undefined}
+      title={label}
+      onClick={onChange}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-full border font-semibold transition active:scale-95",
+        compact ? "size-12 text-xl" : "h-11 px-4 text-sm",
+        checked ? "border-primary bg-primary-soft text-ok" : "border-border-strong bg-card text-muted-fg hover:border-primary",
+      )}
+    >
+      <span aria-hidden className={cn("transition", !checked && "opacity-50 grayscale")}>
+        🧤
+      </span>
+      {!compact && (checked ? `${label} ✓` : label)}
+    </button>
   );
 }

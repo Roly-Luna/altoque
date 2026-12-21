@@ -40,6 +40,28 @@ export function friendlyHours(start: Date | string, end: Date | string): string 
 }
 
 const soles = (cents: number) => (cents % 100 === 0 ? `${cents / 100} soles` : formatMoney(cents));
+const shortMoney = (cents: number) => (cents % 100 === 0 ? `S/ ${cents / 100}` : formatMoney(cents));
+
+/** "Martes 22 de diciembre" */
+export function longDay(d: Date | string): string {
+  const text = new Intl.DateTimeFormat("es-PE", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" }).format(new Date(d)).replace(",", "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export interface ShareTeam {
+  name: string | null;
+  /** Ya pagó completo por fuera: sus cupos están reservados. */
+  fullPaid: boolean;
+}
+
+/** Nombre para mostrar: los equipos sin nombre se numeran. */
+export const teamLabel = (t: { name: string | null }, i: number) => t.name?.trim() || `Equipo ${i + 1}`;
+
+/** "🆚 Papis Galácticos FC vs. Equipo 2", solo si algún equipo tiene nombre. */
+function versusLine(teams: ShareTeam[] | undefined): string | null {
+  if (!teams?.some((t) => t.name)) return null;
+  return `🆚 ${teams.map(teamLabel).join(" vs. ")}`;
+}
 
 export interface AnnouncementInput {
   name: string;
@@ -48,55 +70,78 @@ export interface AnnouncementInput {
   place: string;
   mapsUrl?: string | null;
   priceCents: number;
-  yapePhone?: string | null;
-  plinPhone?: string | null;
-  holder?: string | null;
   notes?: string | null;
   hasDrone?: boolean;
   hasPhotos?: boolean;
+  teams?: ShareTeam[];
   free: number;
   url: string;
 }
 
-/** Anuncio del partido, al estilo de los grupos de pichanga. */
+/**
+ * Anuncio para el grupo: corto y claro. No lleva el número de Yape o Plin: todos pagan desde el link,
+ * así cada pago queda con su captura y entra solo a la lista.
+ */
 export function announcementText(e: AnnouncementInput): string {
-  const pay = [e.yapePhone && `Yape ${e.yapePhone}`, e.plinPhone && e.plinPhone !== e.yapePhone && `Plin ${e.plinPhone}`].filter(Boolean).join(" / ");
+  const extras = [e.hasDrone && "📹 Con dron", e.hasPhotos && "📸 Con fotos"].filter(Boolean).join(" · ");
+  const notes = e.notes?.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
   const lines = [
     `⚽ *${e.name}*`,
-    `🗓️ ${shoutDay(e.startsAt)}`,
-    `🏟️ ${e.place}`,
-    `🕗 ${friendlyHours(e.startsAt, e.endsAt)}`,
-    e.mapsUrl && `📍 ${e.mapsUrl}`,
-    pay && `📱 ${pay}${e.holder ? ` - ${e.holder.toUpperCase()}` : ""}`,
-    `💰 Cuota ${soles(e.priceCents)}`,
-    e.hasDrone && "📹 DRON",
-    e.hasPhotos && "📸 FOTOS",
-    e.notes && e.notes.split("\n").map((l) => l.trim()).filter(Boolean).join("\n"),
-    e.free > 0 ? `🔥 Quedan ${e.free} ${e.free === 1 ? "cupo" : "cupos"}` : "⛔ Cupos llenos",
-    "🚨 PRIORIDAD POR PAGO",
-    `👉 Separa tu cupo y sube tu captura aquí: ${e.url}`,
+    "",
+    `📅 ${longDay(e.startsAt)}`,
+    `🕖 ${friendlyHours(e.startsAt, e.endsAt)}`,
+    `📍 ${e.place}`,
+    e.mapsUrl ? `🗺️ ${e.mapsUrl}` : null,
+    `💰 ${shortMoney(e.priceCents)} por persona`,
+    extras || null,
+    versusLine(e.teams),
+    notes ? `ℹ️ ${notes}` : null,
+    e.free > 0 ? `🔥 ${e.free === 1 ? "Queda 1 cupo" : `Quedan ${e.free} cupos`}` : "⛔ Cupos llenos",
+    "",
+    "Separa tu cupo y paga aquí 👇",
+    e.url,
   ];
-  return lines.filter(Boolean).join("\n");
+  return lines.filter((l): l is string => typeof l === "string").join("\n");
 }
 
 export interface RosterEntry {
   name: string;
   /** Pagó y fue aprobado. */
   paid: boolean;
+  /** Juega de arquero. */
+  keeper?: boolean;
   /** Nombre de quien lo inscribió, si es invitado. */
   by?: string;
 }
 
+interface RosterSource {
+  payer_name: string;
+  guest_names: string[];
+  spots: number;
+  status: string;
+  keepers?: number[];
+}
+
 /** Jugadores en el orden en que pagaron: cada pago aporta a quien pagó y a sus invitados. */
-export function rosterEntries(registrations: { payer_name: string; guest_names: string[]; spots: number; status: string }[]): RosterEntry[] {
+export function rosterEntries(registrations: RosterSource[]): RosterEntry[] {
   return registrations
     .filter((r) => r.status !== "REJECTED")
     .flatMap((r) => {
       const paid = r.status === "APPROVED";
+      const keepers = new Set(r.keepers ?? []);
       const first = r.payer_name.split(" ")[0]!;
       const guests = Array.from({ length: Math.max(0, r.spots - 1) }, (_, i) => r.guest_names[i]?.trim() || `Invitado ${i + 1}`);
-      return [{ name: r.payer_name, paid }, ...guests.map((g) => ({ name: g, paid, by: first }))];
+      return [
+        { name: r.payer_name, paid, keeper: keepers.has(0) },
+        ...guests.map((g, i) => ({ name: g, paid, keeper: keepers.has(i + 1), by: first })),
+      ];
     });
+}
+
+/** Nombre corto para mostrar en público: "Carlos Ramírez" → "Carlos R." */
+export function publicName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 1 ? `${parts[0]} ${parts[1]!.charAt(0).toUpperCase()}.` : parts[0]!;
 }
 
 export interface RosterInput {
@@ -104,28 +149,49 @@ export interface RosterInput {
   startsAt: Date | string;
   endsAt: Date | string;
   place: string;
+  priceCents?: number;
   capacity: number;
+  /** Cupos tomados por equipos que pagaron completo. */
+  reserved?: number;
+  teams?: ShareTeam[];
   entries: RosterEntry[];
   url: string;
 }
 
-/** Lista numerada para el grupo: confirmados, por confirmar y cupos libres. */
+const rosterLine = (e: RosterEntry, i: number) => `${i + 1}. ${e.name}${e.by ? ` (inv. ${e.by})` : ""} ${e.keeper ? "🧤" : ""}${e.paid ? "✅" : "⏳"}`;
+
+/** Lista numerada para el grupo, al estilo de las pichangas: confirmados, por confirmar, cupos libres y rivales. */
 export function rosterText(r: RosterInput): string {
+  const open = Math.max(0, r.capacity - (r.reserved ?? 0));
   const paid = r.entries.filter((e) => e.paid).length;
-  const free = Math.max(0, r.capacity - r.entries.length);
-  const rows = r.entries.map((e, i) => `${i + 1}. ${e.name}${e.by ? ` (inv. ${e.by})` : ""} ${e.paid ? "✅" : "⏳"}`);
+  const free = Math.max(0, open - r.entries.length);
+  const rows = r.entries.map(rosterLine);
   // Los cupos libres se muestran numerados (como en los grupos) solo si la lista no es muy larga.
-  if (r.capacity <= 30) for (let i = r.entries.length; i < r.capacity; i++) rows.push(`${i + 1}.`);
+  if (open <= 30) for (let i = r.entries.length; i < open; i++) rows.push(`${i + 1}.`);
   const pending = r.entries.length - paid;
+  const rivals = (r.teams ?? []).map((t, i) => ({ ...t, label: teamLabel(t, i) })).filter((t) => t.fullPaid);
   return [
     `⚽ *${r.name}*`,
-    `🗓️ ${shoutDay(r.startsAt)} · 🕗 ${friendlyHours(r.startsAt, r.endsAt)}`,
+    `🗓️ ${shoutDay(r.startsAt)}`,
     `🏟️ ${r.place}`,
+    `🕗 ${friendlyHours(r.startsAt, r.endsAt)}`,
+    r.priceCents ? `💰 Cuota ${soles(r.priceCents)}` : null,
+    "🚨 PRIORIDAD POR PAGO",
     "",
-    `📋 *LISTA* (${r.entries.length}/${r.capacity})`,
     ...rows,
+    ...rivals.flatMap((t) => ["", "            🆚", "", `*${t.label.toUpperCase()}*`]),
     "",
-    `✅ Pagó (${paid})${pending ? ` · ⏳ Por confirmar (${pending})` : ""}`,
-    free > 0 ? `🔥 Quedan ${free} ${free === 1 ? "cupo" : "cupos"} 👉 ${r.url}` : "⛔ Lista llena",
+    `✅ Pagó (${paid})${pending ? ` · ⏳ Por confirmar (${pending})` : ""}${r.entries.some((e) => e.keeper) ? " · 🧤 Arquero" : ""}`,
+    free > 0 ? `🔥 ${free === 1 ? "Queda 1 cupo" : `Quedan ${free} cupos`} 👉 ${r.url}` : "⛔ Lista llena",
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
+/** Equipos armados (sorteo), listos para mandar al grupo. */
+export function lineupText(name: string, teams: { label: string; players: RosterEntry[] }[]): string {
+  return [
+    `⚽ *${name}* · Equipos`,
+    ...teams.flatMap((t) => ["", `*${t.label.toUpperCase()}*`, ...t.players.map((p, i) => `${i + 1}. ${p.name}${p.keeper ? " 🧤" : ""}`)]),
   ].join("\n");
 }
