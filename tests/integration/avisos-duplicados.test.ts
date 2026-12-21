@@ -65,6 +65,25 @@ describe("fecha del pago según la captura", () => {
     expect(by("Vieja")).toMatchObject({ old_receipt: true });
     expect(by("Sin fecha")).toMatchObject({ paid_at: null, old_receipt: false });
   });
+
+  it("advierte por día de pago aunque el versus ya existiera, sin avisar por la medianoche", async () => {
+    const { organizer, event } = await makeEvent({ capacity: 10 });
+    await query(`UPDATE events SET created_at = '2026-12-10T15:00:00-05:00' WHERE id = $1`, [event.id]);
+    const cases: [string, string, string, boolean, boolean][] = [
+      ["Mismo día", "2026-12-20T08:00:00-05:00", "2026-12-20T22:00:00-05:00", false, false],
+      ["Día anterior", "2026-12-19T20:00:00-05:00", "2026-12-20T10:00:00-05:00", true, false],
+      ["Medianoche", "2026-12-19T23:55:00-05:00", "2026-12-20T00:05:00-05:00", false, false],
+      ["Antes del versus", "2026-12-09T20:00:00-05:00", "2026-12-20T10:00:00-05:00", true, true],
+    ];
+    for (const [fullName, paidAt, sentAt] of cases) {
+      const { code } = await submitPayment(event.slug, payment({ fullName }), JPEG, new Date(paidAt));
+      await query(`UPDATE registrations SET created_at = $2 WHERE code = $1`, [code, sentAt]);
+    }
+    const rows = await listRegistrations(organizer.id, event.id);
+    for (const [name, , , old_receipt, paid_before_event] of cases) {
+      expect(rows.find((r) => r.payer_name === name), name).toMatchObject({ old_receipt, paid_before_event });
+    }
+  });
 });
 
 describe("versus con dron y fotos", () => {

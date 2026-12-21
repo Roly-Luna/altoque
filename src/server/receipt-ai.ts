@@ -144,13 +144,14 @@ interface ReadingToken {
   e: number;
 }
 
-/** «2026-12-21» + «11:55 AM» → instante en hora de Lima. null si no es creíble (futuro o de hace más de un año). */
+/** «2026-12-21» + «11:55 AM» → instante en hora de Lima. null si no es creíble (futuro o de hace más de 10 años).
+ * Las fechas viejas se conservan: son las que hay que advertir a quien organiza. */
 export function paidAtFrom(date: string | null, time: string | null, now = new Date()): Date | null {
   if (!date) return null;
   const m = time ? /^(\d{2}):(\d{2}) ([AP]M)$/.exec(time) : null;
   const hour = m ? (Number(m[1]) % 12) + (m[3] === "PM" ? 12 : 0) : 12;
   const at = limaDateTime(date, m ? `${String(hour).padStart(2, "0")}:${m[2]}` : "12:00");
-  if (Number.isNaN(at.getTime()) || at.getTime() > now.getTime() + 86_400_000 || at.getTime() < now.getTime() - 366 * 86_400_000) return null;
+  if (Number.isNaN(at.getTime()) || at.getTime() > now.getTime() + 86_400_000 || at.getTime() < now.getTime() - 3660 * 86_400_000) return null;
   return at;
 }
 
