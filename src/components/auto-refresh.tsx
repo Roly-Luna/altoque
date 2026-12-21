@@ -1,0 +1,19 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
+/** Vuelve a pedir la página cada cierto tiempo mientras está visible (p. ej. pago por confirmar). */
+export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
+  const router = useRouter();
+  useEffect(() => {
+    const tick = () => document.visibilityState === "visible" && router.refresh();
+    const id = setInterval(tick, seconds * 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [router, seconds]);
+  return null;
+}

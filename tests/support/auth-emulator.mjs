@@ -77,10 +77,23 @@ export function startAuthEmulator({ port = 0, publicUrl, storeFile } = {}) {
     const url = new URL(req.url, "http://x");
     const json = (status, body) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
     if (url.pathname === "/correos") {
-      const items = mails.map((m) => `<li><b>${escape(m.subject)}</b><br>Para: ${escape(m.to)} · ${m.at}<br><a href="${escape(m.url)}">Abrir enlace</a></li>`);
+      const items = mails.map((m) => `<li><b>${escape(m.subject)}</b><br>Para: ${escape(m.to)} · ${m.at}${m.text ? `<pre style="white-space:pre-wrap;background:#f4f4f5;padding:8px">${escape(m.text)}</pre>` : "<br>"}<a href="${escape(m.url)}">Abrir enlace</a></li>`);
       return res
         .writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
         .end(`<title>Correos locales</title><body style="font-family:system-ui;max-width:640px;margin:40px auto"><h1>Correos (solo local)</h1><ul>${items.join("") || "Aún no hay correos."}</ul>`);
+    }
+    // Correos propios de la app (avisos de pagos): MAIL_CAPTURE_URL apunta aquí en local.
+    if (url.pathname === "/correos/app" && req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      try {
+        const m = JSON.parse(body);
+        const link = /https?:\/\/\S+/.exec(String(m.text ?? ""))?.[0] ?? "";
+        mails.unshift({ to: String(m.to), subject: String(m.subject), url: link, text: String(m.text ?? ""), at: new Date().toISOString() });
+        return json(200, { ok: true });
+      } catch {
+        return json(400, { code: "BAD_BODY" });
+      }
     }
     if (url.pathname === "/auth/verify-email") {
       const entry = tokens.get(url.searchParams.get("token"));

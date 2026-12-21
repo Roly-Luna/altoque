@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { queryOne } from "@/server/db";
-import { configIssues } from "@/server/env";
+import { configIssues, optionalFeatures } from "@/server/env";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export async function GET() {
   const config = configIssues();
   try {
     await queryOne(`SELECT 1 FROM app_settings`);
-    return NextResponse.json({ status: "ok", database: "ok", config: config.length ? { missing: config } : "ok" });
+    return NextResponse.json({ status: "ok", database: "ok", config: config.length ? { missing: config } : "ok", features: optionalFeatures() });
   } catch {
     return NextResponse.json({ status: "error", database: "unreachable", config: config.length ? { missing: config } : "ok" }, { status: 503 });
   }

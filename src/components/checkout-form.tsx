@@ -46,6 +46,8 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
   const [spots, setSpots] = useState(1);
   const [guests, setGuests] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod>(payee.yapePhone ? "YAPE" : "PLIN");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const values = { fullName, docType, docNumber, spots, guests, method, operationNumber: receipt.operationNumber, receiptAmountCents: receipt.amountCents ?? 0, acceptTerms };
+    const values = { fullName, docType, docNumber, spots, guests, method, operationNumber: receipt.operationNumber, receiptAmountCents: receipt.amountCents ?? 0, phone, email, acceptTerms };
     const parsed = checkoutSchema.safeParse(values);
     const next: Errors = {};
     if (!parsed.success) for (const issue of parsed.error.issues) next[issue.path.join(".")] ??= issue.message;
@@ -78,7 +80,7 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
     setErrors(next);
     if (Object.keys(next).length > 0) {
       setFormError(Object.keys(next).every((k) => ["operationNumber", "receiptAmountCents"].includes(k)) ? "No pudimos leer tu captura. Sube otra más clara." : "Revisa los campos marcados en rojo.");
-      const first = ["fullName", "docNumber", "file", "acceptTerms"].find((k) => next[k]);
+      const first = ["fullName", "docNumber", "file", "phone", "email", "acceptTerms"].find((k) => next[k]);
       if (first) document.getElementById(first === "file" ? "receipt" : first)?.focus();
       return;
     }
@@ -100,6 +102,8 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
       form.set("method", method);
       form.set("operationNumber", receipt.operationNumber);
       form.set("receiptAmountCents", String(receipt.amountCents));
+      form.set("phone", phone);
+      form.set("email", email);
       form.set("acceptTerms", String(acceptTerms));
       form.set("receipt", image, "captura.jpg");
       const { code } = await api<{ code: string }>(`/api/e/${slug}/pagos`, { form });
@@ -204,6 +208,37 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
       </Step>
 
       <div className="surface space-y-4 p-4 sm:p-6">
+        <div className="space-y-3">
+          <p className="text-sm">
+            <strong>¿Te avisamos cuando te confirmen?</strong> <span className="text-muted-fg">Opcional.</span>
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Tu WhatsApp" htmlFor="phone" error={errors.phone}>
+              <Input
+                id="phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                maxLength={11}
+                placeholder="987654321"
+                value={phone}
+                onChange={(e) => (setPhone(e.target.value.replace(/[^\d ]/g, "")), clear("phone"))}
+                aria-invalid={!!errors.phone}
+              />
+            </Field>
+            <Field label="Tu correo" htmlFor="email" error={errors.email}>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="tu@correo.com"
+                value={email}
+                onChange={(e) => (setEmail(e.target.value), clear("email"))}
+                aria-invalid={!!errors.email}
+              />
+            </Field>
+          </div>
+        </div>
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2.5">
             <Undo2 className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />

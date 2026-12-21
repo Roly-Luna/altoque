@@ -27,6 +27,12 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
 La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras por su tamaño, para no leer «S/ 310» como «51310». Si una cifra menor al total tiene más respaldo que el total, el pago no pasa.
 
+**DNI de la organizadora.** Al entrar por primera vez al panel se pide el DNI (una cuenta por persona; no se repite entre cuentas). Si está `DNI_API_TOKEN`, se muestra el nombre del titular para que confirme que es suyo; si no, se guarda sin nombre. Sin DNI no se crean eventos ni torneos. La empresa ve el DNI y el nombre en `/admin/organizadores`.
+
+**Avisos.** Al pagar, el jugador puede dejar su WhatsApp y su correo (opcionales). Llegan correos a quien organiza («nuevo pago por validar»), al jugador («recibimos tu pago» y luego «ya estás en la lista» o el motivo del rechazo) y a la empresa por cada pago de plan. Al aprobar a alguien con WhatsApp, el panel ofrece «Avisar» con el mensaje listo. La página `/p/<código>` se actualiza sola mientras el pago está por validar.
+
+**Compartir.** El anuncio sale con el formato de los grupos (🗓️ día, 🏟️ lugar, 🕗 hora, 📱 Yape/Plin y titular, 💰 cuota, 🚨 prioridad por pago, 👉 link). La «Lista de jugadores» numera a quienes pagaron ✅, a quienes faltan confirmar ⏳ y los cupos libres, y se manda por WhatsApp o se copia. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
+
 **Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
 
 **Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
@@ -129,6 +135,20 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
    aws amplifygen3 var set GOOGLE_CLIENT_ID <id> --env production
    aws amplifygen3 var set GOOGLE_CLIENT_SECRET <secreto> --secret --env production
    ```
+   **Opcionales** (sin ellas la app funciona; `/api/health` muestra `features`):
+   ```bash
+   # Correos de avisos de pagos. Ej. con Gmail: activa la verificación en 2 pasos y crea una
+   # «contraseña de aplicación» en myaccount.google.com/apppasswords (no es tu contraseña normal).
+   aws amplifygen3 var set SMTP_HOST smtp.gmail.com --env production
+   aws amplifygen3 var set SMTP_PORT 465 --env production
+   aws amplifygen3 var set SMTP_USER <tu-correo> --env production
+   aws amplifygen3 var set SMTP_PASS <contraseña-de-aplicación> --secret --env production
+   aws amplifygen3 var set MAIL_FROM "Al Toque <tu-correo>" --env production
+   # Nombre del titular del DNI (decolecta.com, 1 000 consultas gratis al mes).
+   aws amplifygen3 var set DNI_API_TOKEN <token> --secret --env production
+   ```
+   Gmail permite unos 500 correos al día. Amplify solo envía los correos de la cuenta (confirmación y contraseña), no los avisos de la app.
+
    `APP_URL` solo hace falta con dominio propio; si no, se usa la URL que asigna Amplify. **Un cambio de variables se aplica en el siguiente deploy.** Después abre `/api/health`: dice qué variable falta, sin mostrar valores.
 
    No definas `DATABASE_URL`, `ALLOW_DEV_LOGIN` ni `SEED_DEMO_DATA` en Amplify. La app se conecta a la base de datos de Amplify con su conector oficial, y el acceso demo queda desactivado.
@@ -158,6 +178,8 @@ Para no salir del plan gratuito:
 - **Propiedad de los datos:** `organizer_id` siempre sale de la sesión, nunca del navegador.
 - **CSRF:** las mutaciones exigen el header `x-altoque` y validan el origen.
 - **Páginas públicas:** no exponen correos, documentos completos ni capturas.
+- **DNI:** se consulta solo desde el servidor, con un máximo de 5 consultas por cuenta; nunca aparece en páginas públicas. El WhatsApp y el correo del jugador solo los ve quien organiza.
+- **Correos:** si el envío falla o tarda más de 6 s, el pago igual se guarda; el error queda en los logs.
 - **Capturas:** se validan por sus bytes. El número de operación es único por organizador y medio de pago, para evitar capturas repetidas.
 - **Validación de pagos:** no hay verificación bancaria automática. Quien organiza confirma cada pago en su app de Yape o Plin.
 - **Base de datos:** RLS activado en todas las tablas, así la Data API de Amplify no las expone.

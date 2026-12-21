@@ -5,6 +5,7 @@ import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { getPaymentByCode } from "@/server/registrations";
 import { SiteHeader } from "@/components/site-shell";
 import { CopyLinkButton } from "@/components/copy-link-button";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
   if (!payment) notFound();
 
   const view = {
-    PENDING: { icon: Clock3, tone: "text-warn bg-warn-soft", title: "Pago enviado", text: "Quien organiza revisará tu pago en su app y lo confirmará. Guarda este link para ver el estado." },
+    PENDING: { icon: Clock3, tone: "text-warn bg-warn-soft", title: "Pago enviado", text: "Quien organiza revisará tu pago y lo confirmará. Deja esta página abierta o guarda el link: se actualiza sola cuando te aprueben." },
     APPROVED: { icon: CheckCircle2, tone: "text-ok bg-ok-soft", title: "¡Pago confirmado!", text: "Tu cupo está asegurado. Nos vemos en la cancha." },
     REJECTED: { icon: XCircle, tone: "text-bad bg-bad-soft", title: "Pago rechazado", text: payment.reject_reason ? `Motivo: ${payment.reject_reason}` : "Comunícate con quien organiza." },
   }[payment.status];
@@ -37,6 +38,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
     <>
       <SiteHeader />
       <main className="mx-auto max-w-xl px-4 py-10">
+        {payment.status === "PENDING" && <AutoRefresh seconds={20} />}
         <div className={`relative overflow-hidden rounded-3xl p-8 text-center ${view.tone}`}>
           {payment.status === "APPROVED" && <Confetti />}
           <view.icon className="mx-auto size-16 animate-pop" aria-hidden />
