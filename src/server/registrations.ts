@@ -6,6 +6,7 @@ import { assertUuid, parse } from "./validate";
 import { env } from "./env";
 import { checkoutSchema, reviewSchema } from "@/lib/validators";
 import { formatMoney, guestNames } from "@/lib/format";
+import { operationKey } from "@/lib/receipt-parse";
 
 // Pago de un participante SIN cuenta. No hay reservas: el cupo existe solo cuando se envía
 // el pago (captura + número de operación). La organizadora lo aprueba o rechaza; si lo
@@ -16,8 +17,6 @@ export interface RegistrationRow {
   event_id: string;
   code: string;
   payer_name: string;
-  doc_type: string;
-  doc_number: string;
   spots: number;
   guest_names: string[];
   amount_cents: number;
@@ -26,12 +25,14 @@ export interface RegistrationRow {
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
-  /** Contacto opcional del jugador: solo lo ve quien organiza. */
-  phone: string | null;
+  /** Correo opcional del jugador para avisarle: solo lo ve quien organiza. */
   email: string | null;
   created_at: Date;
   reviewed_at: Date | null;
 }
+
+/** Nombre comparable: sin tildes, mayúsculas ni espacios de más. */
+const personKey = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 export async function submitPayment(slug: string, input: unknown, receipt: { buffer: Buffer; mime: string }) {
   const data = parse(checkoutSchema, input);
@@ -69,6 +70,28 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       if (data.spots > free) {
         throw new AppError("EVENT_FULL", `Solo quedan ${free} cupo(s). Reduce la cantidad.`, { spots: `Máximo ${free}` });
       }
+      // El mismo comprobante no puede usarse dos veces con quien organiza, aunque cambie el medio o los ceros iniciales.
+      const reused = await client.query(
+        `SELECT 1 FROM registrations WHERE organizer_id = $1 AND ltrim(upper(operation_number), '0') = $2 LIMIT 1`,
+        [event.organizer_id, operationKey(data.operationNumber)],
+      );
+      if (reused.rowCount) {
+        throw new AppError("CONFLICT", "Esta captura ya se usó en otro pago. Si pagaste de nuevo, sube la captura del pago nuevo.", { operationNumber: "Ya registrado" });
+      }
+      // Mismo nombre que alguien ya inscrito: puede ser un amigo o un pago repetido por error. Se pregunta antes.
+      if (!data.sameNameOk) {
+        const { rows: names } = await client.query<{ name: string }>(
+          `SELECT unnest(array_prepend(payer_name, guest_names)) AS name FROM registrations WHERE event_id = $1 AND status <> 'REJECTED'`,
+          [event.id],
+        );
+        const taken = new Set(names.map((n) => personKey(n.name)));
+        // Solo nombres escritos por la persona: «Invitado 1» se repite en muchos pagos y no cuenta.
+        const typed = [data.fullName, ...data.guests.slice(0, data.spots - 1)].filter((n) => n.trim() && !/^invitado \d+$/i.test(n.trim()));
+        const repeated = typed.find((n) => taken.has(personKey(n)));
+        if (repeated) {
+          throw new AppError("DUPLICATE_NAME", `Ya hay alguien inscrito como «${repeated}» en este partido.`, { fullName: "Nombre repetido" });
+        }
+      }
       const total = event.price_cents * data.spots;
       if (data.receiptAmountCents !== total) {
         throw new AppError("VALIDATION_ERROR", `Tu captura muestra ${formatMoney(data.receiptAmountCents)}, pero el total es ${formatMoney(total)}.`, {
@@ -77,17 +100,15 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       }
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
-           (event_id, organizer_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents,
-            method, operation_number, receipt, receipt_mime, email, phone, terms_accepted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, now())
+           (event_id, organizer_id, code, payer_name, spots, guest_names, amount_cents,
+            method, operation_number, receipt, receipt_mime, email, terms_accepted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
          RETURNING code`,
         [
           event.id,
           event.organizer_id,
           randomCode(10),
           data.fullName,
-          data.docType,
-          data.docNumber,
           data.spots,
           guests,
           total,
@@ -96,7 +117,6 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           receipt.buffer,
           receipt.mime,
           data.email,
-          data.phone,
         ],
       );
       return { code: inserted.rows[0]!.code };
@@ -117,8 +137,6 @@ export async function getPaymentByCode(code: string) {
   return queryOne<{
     code: string;
     payer_name: string;
-    doc_type: string;
-    doc_last: string;
     spots: number;
     guest_names: string[];
     amount_cents: number;
@@ -135,7 +153,7 @@ export async function getPaymentByCode(code: string) {
     starts_at: Date;
     ends_at: Date;
   }>(
-    `SELECT r.code, r.payer_name, r.doc_type, right(r.doc_number, 3) AS doc_last, r.spots, r.guest_names, r.amount_cents,
+    `SELECT r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents,
             r.method, r.operation_number, r.status, r.reject_reason, r.created_at,
             e.name AS event_name, e.slug AS event_slug, e.venue, e.field_label, e.court_label, e.starts_at, e.ends_at
        FROM registrations r JOIN events e ON e.id = r.event_id
@@ -147,8 +165,8 @@ export async function getPaymentByCode(code: string) {
 export async function listRegistrations(organizerId: string, eventId: string) {
   assertUuid(eventId, "El evento");
   return query<RegistrationRow>(
-    `SELECT id, event_id, code, payer_name, doc_type, doc_number, spots, guest_names, amount_cents, method,
-            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, phone, email, created_at, reviewed_at
+    `SELECT id, event_id, code, payer_name, spots, guest_names, amount_cents, method,
+            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, email, created_at, reviewed_at
        FROM registrations WHERE event_id = $1 AND organizer_id = $2
       ORDER BY (status = 'PENDING') DESC, created_at ASC`,
     [eventId, organizerId],

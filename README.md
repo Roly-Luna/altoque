@@ -27,9 +27,13 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
 La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras por su tamaño, para no leer «S/ 310» como «51310». Si una cifra menor al total tiene más respaldo que el total, el pago no pasa.
 
-**DNI de la organizadora.** Al entrar por primera vez al panel se pide el DNI (una cuenta por persona; no se repite entre cuentas). Si está `DNI_API_TOKEN`, se muestra el nombre del titular para que confirme que es suyo; si no, se guarda sin nombre. Sin DNI no se crean eventos ni torneos. La empresa ve el DNI y el nombre en `/admin/organizadores`.
+**Pagos repetidos.** El jugador solo da su nombre (y el de sus invitados) y, si quiere, su correo. Si ya hay alguien con ese nombre en el partido, se le pregunta si es otra persona antes de enviar. Un número de operación no se puede usar dos veces con la misma organizadora, aunque cambie Yape/Plin, los ceros iniciales o los puntos. El lector reconoce capturas de Yape, Plin y de apps de bancos (Interbank, BBVA, Scotiabank y otros), incluso códigos con letras como `F8E2E61CB89D`.
 
-**Avisos.** Al pagar, el jugador puede dejar su WhatsApp y su correo (opcionales). Llegan correos a quien organiza («nuevo pago por validar»), al jugador («recibimos tu pago» y luego «ya estás en la lista» o el motivo del rechazo) y a la empresa por cada pago de plan. Al aprobar a alguien con WhatsApp, el panel ofrece «Avisar» con el mensaje listo. La página `/p/<código>` se actualiza sola mientras el pago está por validar.
+**Lectura con IA.** Si está `ADAPTION_API_KEY`, el servidor lee la captura con IA (Adaption Labs; prueba en orden `gemma-4-26b-a4b-it`, `gemma-4-31b-it`, `qwen4-35b-a3b` y `deepseek-v4.1-flash-1017`, hasta 25 s). La lectura vuelve firmada y atada a esa imagen, y al enviar el pago el servidor usa esos valores, no los del navegador. Si la IA no responde, se usa el OCR del navegador como antes.
+
+**Dron y fotos.** Al crear el evento se marca si habrá dron o fotos; sale en la página del evento y en el anuncio (📹 DRON, 📸 FOTOS). «Más información» sirve para todo lo demás.
+
+**Avisos.** Llegan correos a quien organiza por cada pago («nuevo pago por validar»), al jugador si dejó su correo («recibimos tu pago» y luego «ya estás en la lista» o el motivo del rechazo) y a la empresa por cada pago de plan. La página `/p/<código>` se actualiza sola mientras el pago está por validar.
 
 **Compartir.** El anuncio sale con el formato de los grupos (🗓️ día, 🏟️ lugar, 🕗 hora, 📱 Yape/Plin y titular, 💰 cuota, 🚨 prioridad por pago, 👉 link). La «Lista de jugadores» numera a quienes pagaron ✅, a quienes faltan confirmar ⏳ y los cupos libres, y se manda por WhatsApp o se copia. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
 
@@ -144,8 +148,10 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
    aws amplifygen3 var set SMTP_USER <tu-correo> --env production
    aws amplifygen3 var set SMTP_PASS <contraseña-de-aplicación> --secret --env production
    aws amplifygen3 var set MAIL_FROM "Al Toque <tu-correo>" --env production
-   # Nombre del titular del DNI (decolecta.com, 1 000 consultas gratis al mes).
-   aws amplifygen3 var set DNI_API_TOKEN <token> --secret --env production
+   ```
+   ```bash
+   # Lectura de capturas con IA (Adaption Labs). Sin esta clave se usa el OCR del navegador.
+   aws amplifygen3 var set ADAPTION_API_KEY <clave> --secret --env production
    ```
    Gmail permite unos 500 correos al día. Amplify solo envía los correos de la cuenta (confirmación y contraseña), no los avisos de la app.
 
@@ -177,8 +183,8 @@ Para no salir del plan gratuito:
 - **Empresa:** `/admin` y su API exigen que el correo de la sesión esté en `OWNER_EMAILS`.
 - **Propiedad de los datos:** `organizer_id` siempre sale de la sesión, nunca del navegador.
 - **CSRF:** las mutaciones exigen el header `x-altoque` y validan el origen.
-- **Páginas públicas:** no exponen correos, documentos completos ni capturas.
-- **DNI:** se consulta solo desde el servidor, con un máximo de 5 consultas por cuenta; nunca aparece en páginas públicas. El WhatsApp y el correo del jugador solo los ve quien organiza.
+- **Páginas públicas:** no exponen correos, correos de jugadores ni capturas.
+- **Jugadores:** no se pide documento. El correo del jugador solo lo ve quien organiza.
 - **Correos:** si el envío falla o tarda más de 6 s, el pago igual se guarda; el error queda en los logs.
 - **Capturas:** se validan por sus bytes. El número de operación es único por organizador y medio de pago, para evitar capturas repetidas.
 - **Validación de pagos:** no hay verificación bancaria automática. Quien organiza confirma cada pago en su app de Yape o Plin.

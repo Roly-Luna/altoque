@@ -3,18 +3,20 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Lock, Minus, Plus, Undo2 } from "lucide-react";
-import { Alert, Button, Field, Input, Select, cn } from "./ui";
+import { Alert, Button, Field, Input, cn } from "./ui";
 import { PayTo, type Payee } from "./pay-to";
 import { ReceiptField, useReceipt } from "./receipt-reader";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import { checkoutSchema, DOC_LABELS, DOC_TYPES, MAX_SPOTS, type PaymentMethod } from "@/lib/validators";
+import { checkoutSchema, MAX_SPOTS, type PaymentMethod } from "@/lib/validators";
 
 interface Props {
   slug: string;
   priceCents: number;
   free: number;
   payee: Payee;
+  /** El servidor lee las capturas con IA. */
+  aiReader?: boolean;
 }
 
 /** Paso numerado: al completarse, el número se vuelve un check. */
@@ -37,25 +39,24 @@ export function Step({ n, title, done, children }: { n: number; title: string; d
 
 type Errors = Record<string, string>;
 
-export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
+export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props) {
   const router = useRouter();
   const maxSpots = Math.min(MAX_SPOTS, free);
   const [fullName, setFullName] = useState("");
-  const [docType, setDocType] = useState<(typeof DOC_TYPES)[number]>("DNI");
-  const [docNumber, setDocNumber] = useState("");
   const [spots, setSpots] = useState(1);
   const [guests, setGuests] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod>(payee.yapePhone ? "YAPE" : "PLIN");
-  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  /** Mensaje del servidor cuando ya hay alguien con ese nombre en el evento. */
+  const [sameName, setSameName] = useState<string | null>(null);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   const total = priceCents * spots;
-  const receipt = useReceipt(total);
-  const person = checkoutSchema.safeParse({ fullName, docType, docNumber, spots: 1, method, operationNumber: "0000", receiptAmountCents: 1, acceptTerms: true });
+  const receipt = useReceipt(total, aiReader ? `/api/e/${slug}/captura` : undefined);
+  const person = checkoutSchema.safeParse({ fullName, email, spots: 1, method, operationNumber: "0000", receiptAmountCents: 1, acceptTerms: true });
   const clear = (key: string) => setErrors((e) => ({ ...e, [key]: "" }));
 
   function changeSpots(next: number) {
@@ -67,8 +68,13 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    await send(false);
+  }
+
+  async function send(sameNameOk: boolean) {
     setFormError(null);
-    const values = { fullName, docType, docNumber, spots, guests, method, operationNumber: receipt.operationNumber, receiptAmountCents: receipt.amountCents ?? 0, phone, email, acceptTerms };
+    setSameName(null);
+    const values = { fullName, spots, guests, method, operationNumber: receipt.operationNumber, receiptAmountCents: receipt.amountCents ?? 0, email, acceptTerms };
     const parsed = checkoutSchema.safeParse(values);
     const next: Errors = {};
     if (!parsed.success) for (const issue of parsed.error.issues) next[issue.path.join(".")] ??= issue.message;
@@ -80,7 +86,7 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
     setErrors(next);
     if (Object.keys(next).length > 0) {
       setFormError(Object.keys(next).every((k) => ["operationNumber", "receiptAmountCents"].includes(k)) ? "No pudimos leer tu captura. Sube otra más clara." : "Revisa los campos marcados en rojo.");
-      const first = ["fullName", "docNumber", "file", "phone", "email", "acceptTerms"].find((k) => next[k]);
+      const first = ["fullName", "email", "file", "acceptTerms"].find((k) => next[k]);
       if (first) document.getElementById(first === "file" ? "receipt" : first)?.focus();
       return;
     }
@@ -94,23 +100,24 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
       const image = await receipt.compressed();
       const form = new FormData();
       form.set("fullName", fullName);
-      form.set("docType", docType);
-      form.set("docNumber", docNumber);
       form.set("spots", String(spots));
       for (const g of guests.slice(0, spots - 1)) form.append("guests", g);
       for (let i = guests.length; i < spots - 1; i++) form.append("guests", "");
       form.set("method", method);
       form.set("operationNumber", receipt.operationNumber);
       form.set("receiptAmountCents", String(receipt.amountCents));
-      form.set("phone", phone);
       form.set("email", email);
+      form.set("sameNameOk", String(sameNameOk));
       form.set("acceptTerms", String(acceptTerms));
       form.set("receipt", image, "captura.jpg");
+      if (receipt.aiToken) form.set("aiToken", receipt.aiToken);
       const { code } = await api<{ code: string }>(`/api/e/${slug}/pagos`, { form });
       router.push(`/p/${code}`);
     } catch (error) {
       setSending(false);
-      if (error instanceof ApiError) {
+      if (error instanceof ApiError && error.code === "DUPLICATE_NAME") {
+        setSameName(error.message);
+      } else if (error instanceof ApiError) {
         setErrors(error.fields);
         setFormError(error.message);
       } else {
@@ -132,29 +139,18 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
             aria-invalid={!!errors.fullName}
           />
         </Field>
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-          <Field label="Documento" htmlFor="docType">
-            <Select id="docType" value={docType} onChange={(e) => setDocType(e.target.value as typeof docType)}>
-              {DOC_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {DOC_LABELS[t]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Número" htmlFor="docNumber" error={errors.docNumber}>
-            <Input
-              id="docNumber"
-              inputMode={docType === "DNI" ? "numeric" : "text"}
-              autoCapitalize="characters"
-              placeholder={docType === "DNI" ? "8 dígitos" : ""}
-              maxLength={docType === "DNI" ? 8 : 12}
-              value={docNumber}
-              onChange={(e) => (setDocNumber(docType === "DNI" ? e.target.value.replace(/\D/g, "") : e.target.value.replace(/\s/g, "")), clear("docNumber"))}
-              aria-invalid={!!errors.docNumber}
-            />
-          </Field>
-        </div>
+        <Field label="Tu correo (opcional)" htmlFor="email" error={errors.email} hint="Te avisamos cuando confirmen tu pago.">
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="tu@correo.com"
+            value={email}
+            onChange={(e) => (setEmail(e.target.value), clear("email"))}
+            aria-invalid={!!errors.email}
+          />
+        </Field>
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted p-3 pl-4">
           <div>
             <p className="font-bold">{spots === 1 ? "Solo yo" : `Yo + ${spots - 1} invitado${spots > 2 ? "s" : ""}`}</p>
@@ -208,37 +204,6 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
       </Step>
 
       <div className="surface space-y-4 p-4 sm:p-6">
-        <div className="space-y-3">
-          <p className="text-sm">
-            <strong>¿Te avisamos cuando te confirmen?</strong> <span className="text-muted-fg">Opcional.</span>
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Tu WhatsApp" htmlFor="phone" error={errors.phone}>
-              <Input
-                id="phone"
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={11}
-                placeholder="987654321"
-                value={phone}
-                onChange={(e) => (setPhone(e.target.value.replace(/[^\d ]/g, "")), clear("phone"))}
-                aria-invalid={!!errors.phone}
-              />
-            </Field>
-            <Field label="Tu correo" htmlFor="email" error={errors.email}>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="tu@correo.com"
-                value={email}
-                onChange={(e) => (setEmail(e.target.value), clear("email"))}
-                aria-invalid={!!errors.email}
-              />
-            </Field>
-          </div>
-        </div>
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2.5">
             <Undo2 className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
@@ -260,6 +225,28 @@ export function CheckoutForm({ slug, priceCents, free, payee }: Props) {
         </label>
         {errors.acceptTerms && <p className="text-sm font-medium text-bad">{errors.acceptTerms}</p>}
         {formError && <Alert tone="bad">{formError}</Alert>}
+        {sameName && (
+          <div role="alert" className="space-y-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm">
+            <p>
+              <strong>{sameName}</strong> ¿Este pago es para otra persona?
+            </p>
+            <p className="text-muted-fg">Si ya pagaste antes, no pagues de nuevo: tu cupo ya está separado.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSameName(null);
+                  document.getElementById("fullName")?.focus();
+                }}
+              >
+                Cambiar el nombre
+              </Button>
+              <Button onClick={() => send(true)} loading={sending}>
+                Sí, es otra persona
+              </Button>
+            </div>
+          </div>
+        )}
         <Button type="submit" size="lg" className="w-full" loading={sending} disabled={receipt.state === "reading"}>
           {sending ? "Enviando…" : `Enviar mi pago de ${formatMoney(total)}`}
         </Button>

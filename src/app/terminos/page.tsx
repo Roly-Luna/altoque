@@ -33,13 +33,13 @@ export default function TermsPage() {
 
         <h2>3. Datos que guardamos y para qué</h2>
         <ul>
-          <li>Participantes: nombre, tipo y número de documento, nombres de invitados, medio de pago, número de operación y la captura del pago. Si los dejas, tu WhatsApp y tu correo, solo para avisarte el estado de tu pago. Se usan solo para validar el pago y la lista del partido.</li>
-          <li>Organizadores: nombre, correo, DNI y los números de Yape/Plin y QR que decidan publicar. El DNI se pide para que cada persona tenga una sola cuenta; para mostrar el nombre del titular se consulta a un proveedor de datos públicos de RENIEC (decolecta.com). El DNI no se muestra en los eventos.</li>
+          <li>Participantes: nombre, nombres de invitados, medio de pago, número de operación y la captura del pago, y tu correo si lo dejas, solo para avisarte el estado de tu pago. Se usan solo para validar el pago y la lista del partido.</li>
+          <li>Organizadores: nombre, correo y los números de Yape/Plin y QR que decidan publicar.</li>
           <li>Si usas contraseña, se guarda solo como un hash irreversible: nadie puede leerla, tampoco nosotros.</li>
           <li>Capturas con las que un organizador paga su plan: se eliminan 60 días después de revisarlas.</li>
           <li>Las capturas de pago se eliminan 7 días después del evento. El registro del pago se conserva como respaldo.</li>
-          <li>Solo quien organiza el evento puede ver los documentos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
-          <li>No vendemos tus datos. Solo se comparten con los servicios que hacen funcionar la app (alojamiento, envío de correos y la consulta del DNI).</li>
+          <li>Solo quien organiza el evento puede ver los correos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
+          <li>No vendemos tus datos. Solo se comparten con los servicios que hacen funcionar la app (alojamiento, envío de correos y la lectura automática de la captura, que se usa solo para obtener el número de operación y el monto).</li>
         </ul>
 
         <h2>4. Seguridad</h2>
