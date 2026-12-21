@@ -84,6 +84,10 @@ export const LIMA_DISTRICTS = [
 
 // --- Eventos -------------------------------------------------------------------
 
+export const MIN_EVENT_TEAMS = 2;
+export const MAX_EVENT_TEAMS = 8;
+
+
 export const eventSchema = z
   .object({
     name: text(3, 80, "El nombre"),
@@ -107,9 +111,33 @@ export const eventSchema = z
     notes: optionalText(500, "La información extra"),
     hasDrone: z.boolean().default(false),
     hasPhotos: z.boolean().default(false),
+    /** Equipos del partido: el nombre es opcional y un equipo «completo» ya pagó por fuera. */
+    teams: z
+      .array(z.object({ name: z.preprocess((v) => v ?? "", optionalText(40, "El nombre del equipo")), fullPaid: z.boolean().default(false) }))
+      .min(MIN_EVENT_TEAMS, { error: `Mínimo ${MIN_EVENT_TEAMS} equipos` })
+      .max(MAX_EVENT_TEAMS, { error: `Máximo ${MAX_EVENT_TEAMS} equipos` })
+      .default([
+        { name: null, fullPaid: false },
+        { name: null, fullPaid: false },
+      ]),
   })
-  .refine((v) => v.startTime !== v.endTime, { path: ["endTime"], error: "La hora de fin debe ser distinta" });
+  .refine((v) => v.startTime !== v.endTime, { path: ["endTime"], error: "La hora de fin debe ser distinta" })
+  .refine((v) => v.capacity >= v.teams.length, { path: ["capacity"], error: "Debe haber al menos 1 jugador por equipo" })
+  .refine(
+    (v) => {
+      const names = v.teams.map((t) => t.name?.toLowerCase()).filter(Boolean);
+      return new Set(names).size === names.length;
+    },
+    { path: ["teams"], error: "Hay equipos con el mismo nombre" },
+  )
+  .refine((v) => v.teams.every((t) => !t.fullPaid || t.name), { path: ["teams"], error: "Ponle nombre al equipo que ya pagó completo" });
 export type EventInput = z.input<typeof eventSchema>;
+
+/** Jugadores por equipo: los cupos se reparten en partes iguales. */
+export const playersPerTeam = (capacity: number, teams: number) => Math.max(1, Math.floor(capacity / Math.max(teams, 1)));
+/** Cupos que ya están tomados por los equipos que pagaron completo. */
+export const reservedSpots = (capacity: number, teams: { fullPaid: boolean }[]) =>
+  Math.min(capacity, playersPerTeam(capacity, teams.length) * teams.filter((t) => t.fullPaid).length);
 
 export const eventStatusSchema = z.object({ action: z.enum(["close", "reopen", "cancel"]) });
 
@@ -122,6 +150,8 @@ export const DOC_LABELS: Record<(typeof DOC_TYPES)[number], string> = {
   PASAPORTE: "Pasaporte",
 };
 export const METHODS = ["YAPE", "PLIN"] as const;
+/** MANUAL: jugador que quien organiza agregó a mano (le pagó directo, en efectivo o por fuera). */
+export const METHOD_LABELS: Record<string, string> = { YAPE: "Yape", PLIN: "Plin", MANUAL: "Pagó directo" };
 export type PaymentMethod = (typeof METHODS)[number];
 export const MAX_SPOTS = 10;
 
@@ -132,6 +162,22 @@ const operationNumber = z
   .pipe(z.string().regex(/^[A-Z0-9]{4,24}$/, { error: "No se pudo leer el número de operación de tu captura" }));
 /** Monto leído de la captura. El servidor exige que sea igual al total. */
 const receiptAmountCents = z.coerce.number().int().min(1, { error: "No se pudo leer el monto de tu captura" });
+
+const keepersList = z
+  .array(z.coerce.number().int().min(0).max(MAX_SPOTS - 1))
+  .max(MAX_SPOTS)
+  .default([])
+  .transform((v) => [...new Set(v)].sort((a, b) => a - b));
+
+export const keepersSchema = z.object({ keepers: keepersList });
+
+/** Jugadores que quien organiza agrega a mano (le pagaron directo). */
+export const manualPlayersSchema = z.object({
+  players: z
+    .array(z.object({ name: text(2, 80, "El nombre"), keeper: z.boolean().default(false) }))
+    .min(1, { error: "Escribe al menos un nombre" })
+    .max(30, { error: "Máximo 30 jugadores a la vez" }),
+});
 
 export const checkoutSchema = z.object({
   fullName: text(3, 80, "Tu nombre"),
@@ -151,6 +197,8 @@ export const checkoutSchema = z.object({
     .transform((v) => (v ? v : null)),
   /** Confirma que es otra persona con el mismo nombre que un pago anterior del evento. */
   sameNameOk: z.boolean().default(false),
+  /** Quiénes juegan de arquero: 0 = quien paga, 1.. = sus invitados. */
+  keepers: keepersList,
   acceptTerms: z.literal(true, { error: "Debes aceptar los términos y condiciones" }),
 });
 export type CheckoutInput = z.input<typeof checkoutSchema>;
@@ -222,9 +270,23 @@ export const settingsSchema = z
     priceMonth: planPrice,
     priceEvent: planPrice,
     priceTournament: planPrice,
+    /** Días de prueba gratis para las cuentas nuevas. */
+    trialDays: z.coerce.number({ error: "Ingresa los días" }).int({ error: "Días enteros" }).min(0, { error: "Mínimo 0" }).max(365, { error: "Máximo 365 días" }).optional(),
+    /** También cambia la prueba de quienes la están usando ahora (sin plan pagado). */
+    applyToTrials: z.boolean().default(false),
   })
   .refine((v) => !!v.yapePhone || !!v.plinPhone, { path: ["yapePhone"], error: "Registra al menos Yape o Plin" })
   .refine((v) => !!v.holderName, { path: ["holderName"], error: "Escribe el nombre del titular que verán al pagar" });
+
+/** Acciones de la empresa sobre una cuenta de organizador. */
+export const organizerGrantSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("trial"), days: z.number().int().min(-365, { error: "Máximo 365 días" }).max(365, { error: "Máximo 365 días" }).refine((d) => d !== 0, { error: "Elige cuántos días" }) }),
+  z.object({
+    action: z.literal("credits"),
+    events: z.number().int().min(0).max(50, { error: "Máximo 50" }),
+    tournaments: z.number().int().min(0).max(50, { error: "Máximo 50" }),
+  }),
+]);
 
 // --- Torneos ----------------------------------------------------------------------------
 
@@ -265,9 +327,20 @@ export const matchSchema = z.union(
     z.object({ homeGoals: goals, awayGoals: goals }),
     z.object({ homeGoals: z.null(), awayGoals: z.null() }),
     z.object({ move: z.enum(["up", "down"]) }),
+    /** En vivo: empezar (0 - 0), sumar o quitar un gol, terminar. */
+    z.object({ live: z.enum(["start", "finish"]) }),
+    z.object({ goal: z.enum(["home", "away"]), delta: z.union([z.literal(1), z.literal(-1)]) }),
   ],
   { error: "Ingresa los goles de ambos equipos (0 a 99)" },
 );
+
+/** Horario del torneo: atraso en minutos, «empieza ahora» o volver a la hora original. */
+export const scheduleSchema = z.union([
+  z.object({ shift: z.number().int().min(-60).max(60) }),
+  z.object({ startNow: z.literal(true) }),
+  z.object({ onTime: z.literal(true) }),
+  z.object({ resetResults: z.literal(true) }),
+]);
 
 // --- Explorador público y finanzas ----------------------------------------------------------
 

@@ -4,7 +4,7 @@ import { AppError, invalidState, notFound } from "./errors";
 import { randomCode } from "./ids";
 import { assertUuid, parse } from "./validate";
 import { env } from "./env";
-import { checkoutSchema, reviewSchema } from "@/lib/validators";
+import { checkoutSchema, keepersSchema, manualPlayersSchema, reviewSchema } from "@/lib/validators";
 import { formatMoney, guestNames } from "@/lib/format";
 import { operationKey } from "@/lib/receipt-parse";
 
@@ -20,10 +20,13 @@ export interface RegistrationRow {
   spots: number;
   guest_names: string[];
   amount_cents: number;
-  method: "YAPE" | "PLIN";
-  operation_number: string;
+  /** MANUAL: lo agregó quien organiza (le pagó directo). */
+  method: "YAPE" | "PLIN" | "MANUAL";
+  operation_number: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
+  /** Arqueros: 0 = quien pagó, 1.. = sus invitados. */
+  keepers: number[];
   has_receipt: boolean;
   /** Correo opcional del jugador para avisarle: solo lo ve quien organiza. */
   email: string | null;
@@ -52,10 +55,11 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
         starts_at: Date;
         price_cents: number;
         capacity: number;
+        reserved_spots: number;
         yape_phone: string | null;
         plin_phone: string | null;
       }>(
-        `SELECT e.id, e.organizer_id, e.status, e.starts_at, e.price_cents, e.capacity, o.yape_phone, o.plin_phone
+        `SELECT e.id, e.organizer_id, e.status, e.starts_at, e.price_cents, e.capacity, e.reserved_spots, o.yape_phone, o.plin_phone
            FROM events e JOIN organizers o ON o.id = e.organizer_id
           WHERE e.slug = $1 FOR UPDATE OF e`,
         [slug],
@@ -70,7 +74,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
         `SELECT COALESCE(SUM(spots),0)::int AS taken FROM registrations WHERE event_id = $1 AND status IN ('PENDING','APPROVED')`,
         [event.id],
       );
-      const free = event.capacity - taken.rows[0]!.taken;
+      const free = event.capacity - event.reserved_spots - taken.rows[0]!.taken;
       if (free <= 0) throw new AppError("EVENT_FULL", "Ya no quedan cupos para este evento.");
       if (data.spots > free) {
         throw new AppError("EVENT_FULL", `Solo quedan ${free} cupo(s). Reduce la cantidad.`, { spots: `Máximo ${free}` });
@@ -106,8 +110,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
            (event_id, organizer_id, code, payer_name, spots, guest_names, amount_cents,
-            method, operation_number, receipt, receipt_mime, email, paid_at, terms_accepted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
+            method, operation_number, receipt, receipt_mime, email, paid_at, keepers, terms_accepted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, now())
          RETURNING code`,
         [
           event.id,
@@ -123,6 +127,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           receipt.mime,
           data.email,
           paidAt,
+          data.keepers.filter((k) => k < data.spots),
         ],
       );
       return { code: inserted.rows[0]!.code };
@@ -147,10 +152,12 @@ export async function getPaymentByCode(code: string) {
     guest_names: string[];
     amount_cents: number;
     method: string;
-    operation_number: string;
+    operation_number: string | null;
     status: RegistrationRow["status"];
     reject_reason: string | null;
+    keepers: number[];
     created_at: Date;
+    event_id: string;
     event_name: string;
     event_slug: string;
     venue: string;
@@ -160,8 +167,8 @@ export async function getPaymentByCode(code: string) {
     ends_at: Date;
   }>(
     `SELECT r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents,
-            r.method, r.operation_number, r.status, r.reject_reason, r.created_at,
-            e.name AS event_name, e.slug AS event_slug, e.venue, e.field_label, e.court_label, e.starts_at, e.ends_at
+            r.method, r.operation_number, r.status, r.reject_reason, r.keepers, r.created_at,
+            e.id AS event_id, e.name AS event_name, e.slug AS event_slug, e.venue, e.field_label, e.court_label, e.starts_at, e.ends_at
        FROM registrations r JOIN events e ON e.id = r.event_id
       WHERE r.code = $1`,
     [code],
@@ -172,13 +179,85 @@ export async function listRegistrations(organizerId: string, eventId: string) {
   assertUuid(eventId, "El evento");
   return query<RegistrationRow>(
     `SELECT r.id, r.event_id, r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents, r.method,
-            r.operation_number, r.status, r.reject_reason, r.receipt IS NOT NULL AS has_receipt, r.email, r.paid_at,
+            r.operation_number, r.status, r.reject_reason, r.keepers, r.receipt IS NOT NULL AS has_receipt, r.email, r.paid_at,
             COALESCE(r.paid_at < e.created_at - interval '1 day', false) AS old_receipt, r.created_at, r.reviewed_at
        FROM registrations r JOIN events e ON e.id = r.event_id
       WHERE r.event_id = $1 AND r.organizer_id = $2
       ORDER BY (r.status = 'PENDING') DESC, r.created_at ASC`,
     [eventId, organizerId],
   );
+}
+
+export interface RosterRow {
+  payer_name: string;
+  guest_names: string[];
+  spots: number;
+  status: string;
+  keepers: number[];
+}
+
+/** Quiénes van (pagos no rechazados, en orden de pago). Sin correos, montos ni capturas: se puede mostrar en público. */
+export async function eventRoster(eventId: string) {
+  return query<RosterRow>(
+    `SELECT payer_name, guest_names, spots, status, keepers FROM registrations
+      WHERE event_id = $1 AND status <> 'REJECTED' ORDER BY created_at, id`,
+    [eventId],
+  );
+}
+
+/** Jugadores que quien organiza agrega a mano: le pagaron directo (efectivo, a su Yape fuera de la app, etc.). */
+export async function addManualPlayers(organizerId: string, eventId: string, input: unknown) {
+  assertUuid(eventId, "El evento");
+  const { players } = parse(manualPlayersSchema, input);
+  return transaction(async (client) => {
+    const { rows } = await client.query<{ id: string; price_cents: number; capacity: number; reserved_spots: number; status: string; ends_at: Date }>(
+      `SELECT id, price_cents, capacity, reserved_spots, status, ends_at FROM events WHERE id = $1 AND organizer_id = $2 FOR UPDATE`,
+      [eventId, organizerId],
+    );
+    const event = rows[0];
+    if (!event) throw notFound("El evento");
+    if (event.status === "CANCELED") throw invalidState("El evento está cancelado.");
+    if (event.ends_at <= new Date()) throw invalidState("El evento ya terminó.");
+    const taken = await client.query<{ taken: number }>(
+      `SELECT COALESCE(SUM(spots),0)::int AS taken FROM registrations WHERE event_id = $1 AND status IN ('PENDING','APPROVED')`,
+      [eventId],
+    );
+    const free = event.capacity - event.reserved_spots - taken.rows[0]!.taken;
+    if (players.length > free) {
+      throw new AppError("EVENT_FULL", free > 0 ? `Solo quedan ${free} cupo(s). Sube los cupos del evento para agregar más.` : "No quedan cupos. Sube los cupos del evento para agregar más.");
+    }
+    for (const player of players) {
+      await client.query(
+        // clock_timestamp(): cada jugador con su propia hora, para que la lista respete el orden en que se escribieron.
+        `INSERT INTO registrations (event_id, organizer_id, code, payer_name, spots, amount_cents, method, status, keepers, reviewed_at, created_at)
+         VALUES ($1, $2, $3, $4, 1, $5, 'MANUAL', 'APPROVED', $6, now(), clock_timestamp())`,
+        [eventId, organizerId, randomCode(10), player.name, event.price_cents, player.keeper ? [0] : []],
+      );
+    }
+    return { added: players.length };
+  });
+}
+
+/** Quita un jugador agregado a mano. Los pagos con captura no se borran: se rechazan. */
+export async function removeManualPlayer(organizerId: string, registrationId: string) {
+  assertUuid(registrationId, "El jugador");
+  const row = await queryOne<{ method: string }>(`SELECT method FROM registrations WHERE id = $1 AND organizer_id = $2`, [registrationId, organizerId]);
+  if (!row) throw notFound("El jugador");
+  if (row.method !== "MANUAL") throw invalidState("Este jugador pagó con captura: si no corresponde, rechaza su pago.");
+  await query(`DELETE FROM registrations WHERE id = $1 AND organizer_id = $2 AND method = 'MANUAL'`, [registrationId, organizerId]);
+}
+
+/** Cambia quiénes juegan de arquero en un pago (lo hace quien organiza). */
+export async function setKeepers(organizerId: string, registrationId: string, input: unknown) {
+  assertUuid(registrationId, "El pago");
+  const { keepers } = parse(keepersSchema, input);
+  const row = await queryOne<{ keepers: number[] }>(
+    `UPDATE registrations SET keepers = ARRAY(SELECT k FROM unnest($3::smallint[]) k WHERE k < spots)
+      WHERE id = $1 AND organizer_id = $2 RETURNING keepers`,
+    [registrationId, organizerId, keepers],
+  );
+  if (!row) throw notFound("El pago");
+  return row;
 }
 
 export async function reviewPayment(organizerId: string, registrationId: string, input: unknown) {

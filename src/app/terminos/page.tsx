@@ -1,75 +1,108 @@
 import type { Metadata } from "next";
-import { SiteFooter, SiteHeader } from "@/components/site-shell";
+import Link from "next/link";
+import { CONTACT_EMAIL, LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Términos y privacidad" };
+export const metadata: Metadata = { title: "Términos y condiciones" };
 export const dynamic = "force-static";
 
 export default function TermsPage() {
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-bold [&_li]:mt-1 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 leading-relaxed">
-        <h1 className="text-4xl font-extrabold">Términos, condiciones y privacidad</h1>
-        <p className="text-muted-fg">Última actualización: diciembre de 2026.</p>
+    <LegalPage
+      title="Términos y condiciones"
+      updated="diciembre de 2026"
+      summary={[
+        "Al Toque es una herramienta para organizar pichangas y torneos. No es un banco ni una pasarela de pagos.",
+        "Pagas directo al Yape o Plin de quien organiza. Al Toque no recibe ni guarda tu dinero.",
+        "Tu cupo queda confirmado cuando quien organiza revisa que tu pago le llegó.",
+        "Si el partido se cancela, quien organiza debe devolverte lo que pagaste.",
+        "Los planes para organizadores se pagan a mano por Yape o Plin. Nunca hay cobros automáticos.",
+      ]}
+    >
+      <h2>1. Quiénes somos y qué hacemos</h2>
+      <p>
+        Al Toque es una aplicación web que ayuda a organizadores de fútbol amateur a publicar partidos («pichangas») y torneos,
+        compartir un link y llevar la lista de quienes pagaron. Puedes escribirnos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+      </p>
+      <p>Al usar Al Toque aceptas estos términos. Si no estás de acuerdo, no uses la aplicación.</p>
 
-        <h2>1. Qué es Al Toque</h2>
-        <p>
-          Al Toque es una herramienta para que organizadores de partidos de fútbol amateur («pichangas») publiquen sus eventos y
-          reciban pagos de los participantes por Yape o Plin. El pago se hace directamente a la cuenta de Yape o Plin de quien
-          organiza; Al Toque no recibe ni custodia dinero.
-        </p>
+      <h2>2. Para jugadores</h2>
+      <h3>Cómo pagas tu cupo</h3>
+      <ul>
+        <li>No necesitas crear una cuenta. Entras al link del partido, escribes tu nombre, pagas en tu app y subes la captura.</li>
+        <li>
+          El dinero va <strong>directo a la cuenta de Yape o Plin de quien organiza</strong>. Al Toque no recibe, no retiene y no transfiere dinero.
+        </li>
+        <li>
+          Al Toque lee la captura para sacar el número de operación, el monto y la fecha. <strong>No es una verificación bancaria</strong>: quien organiza
+          confirma en su propia app que el dinero le llegó y recién ahí aprueba tu pago.
+        </li>
+        <li>Tu cupo queda separado mientras tu pago está por confirmar. Si quien organiza lo rechaza, verás el motivo y el cupo vuelve a quedar libre.</li>
+        <li>Un pago puede cubrir a varias personas (tú y tus invitados). Puedes indicar quién juega de arquero.</li>
+      </ul>
+      <h3>Devoluciones y cambios</h3>
+      <ul>
+        <li>
+          Como el dinero lo recibe quien organiza, <strong>cualquier devolución la hace quien organiza</strong>. Si el partido se cancela, tienes derecho a
+          que te devuelva lo que pagaste.
+        </li>
+        <li>Si no puedes ir, coordina con quien organiza. Cada organizador decide si acepta cambios de nombre o devoluciones cuando el partido sí se juega.</li>
+      </ul>
+      <h3>Lo que no está permitido</h3>
+      <ul>
+        <li>Subir capturas falsas, editadas o de otro pago, o usar el mismo número de operación dos veces. Esos pagos se rechazan.</li>
+        <li>Inscribirse con nombres ofensivos o haciéndose pasar por otra persona.</li>
+      </ul>
 
-        <h2>2. Pagos de los participantes</h2>
-        <ul>
-          <li>El cupo solo se asigna cuando se envía el pago con su captura y número de operación. No hay reservas.</li>
-          <li>Quien organiza verifica el pago en su aplicación y lo aprueba o rechaza. Un pago rechazado libera el cupo.</li>
-          <li>
-            <strong>No se hacen cambios ni devoluciones</strong> desde Al Toque. Cualquier acuerdo excepcional es entre el
-            participante y quien organiza.
-          </li>
-          <li>Enviar una captura falsa o reutilizar un número de operación es motivo de rechazo.</li>
-          <li>Un pago puede cubrir varios cupos; los acompañantes sin nombre figuran como «Invitado 1», «Invitado 2», etc.</li>
-        </ul>
+      <h2>3. Para organizadores</h2>
+      <ul>
+        <li>Creas tu cuenta con Google o con tu correo y una contraseña. La cuenta es personal: cuida tu acceso.</li>
+        <li>
+          Tú eres quien ofrece el partido o torneo a los jugadores. Eres responsable de que se realice como lo publicaste (fecha, cancha, precio), de
+          atender a tus jugadores y de <strong>devolver el dinero si cancelas</strong>.
+        </li>
+        <li>Antes de aprobar un pago, revisa en tu app de Yape o Plin que te llegó. Al Toque solo te ayuda a ordenarlo.</li>
+        <li>Si agregas jugadores a mano (te pagaron en efectivo o por fuera), esa información es tuya y bajo tu responsabilidad.</li>
+        <li>
+          Solo usa los datos de tus jugadores (nombre, correo) para organizar tus partidos. No los vendas ni los uses para publicidad sin su
+          permiso. Lee la <Link href="/privacidad">política de privacidad</Link>.
+        </li>
+      </ul>
 
-        <h2>3. Datos que guardamos y para qué</h2>
-        <ul>
-          <li>Participantes: nombre, nombres de invitados, medio de pago, número de operación y la captura del pago, y tu correo si lo dejas, solo para avisarte el estado de tu pago. Se usan solo para validar el pago y la lista del partido.</li>
-          <li>Organizadores: nombre, correo y los números de Yape/Plin y QR que decidan publicar.</li>
-          <li>Si usas contraseña, se guarda solo como un hash irreversible: nadie puede leerla, tampoco nosotros.</li>
-          <li>Capturas con las que un organizador paga su plan: se eliminan 60 días después de revisarlas.</li>
-          <li>Las capturas de pago se eliminan 7 días después del evento. El registro del pago se conserva como respaldo.</li>
-          <li>Solo quien organiza el evento puede ver los correos y las capturas. La página pública muestra únicamente los cupos disponibles.</li>
-          <li>No vendemos tus datos. Solo se comparten con los servicios que hacen funcionar la app (alojamiento, envío de correos y la lectura automática de la captura, que se usa solo para obtener el número de operación y el monto).</li>
-        </ul>
+      <h2>4. Planes de Al Toque</h2>
+      <ul>
+        <li>Las cuentas nuevas empiezan con una prueba gratis, sin tarjeta. La duración vigente se muestra en tu panel.</li>
+        <li>
+          Después, para crear eventos o torneos nuevos eliges un plan mensual o un pase por evento o por torneo. Los precios vigentes están en{" "}
+          <Link href="/precios">Precios</Link> e incluyen todo lo que pagas: no hay cobros escondidos ni automáticos.
+        </li>
+        <li>Pagas por Yape o Plin y subes tu captura. Activamos el plan cuando confirmamos a mano que el pago llegó. Si no llegó, lo rechazamos y te decimos por qué.</li>
+        <li>Cuando el plan vence, tus eventos y torneos ya creados siguen funcionando.</li>
+        <li>Si eliminas un evento o torneo pagado con un pase antes de que empiece, te devolvemos el pase.</li>
+        <li>Si pagaste un plan y no pudimos activarlo por un error nuestro, te devolvemos el dinero.</li>
+      </ul>
 
-        <h2>4. Seguridad</h2>
-        <p>
-          Toda la información viaja cifrada (HTTPS) y se guarda en servidores de Amazon Web Services. Al Toque nunca pide tus
-          claves de Yape, Plin ni de tu banco.
-        </p>
+      <h2>5. Disponibilidad y responsabilidad</h2>
+      <ul>
+        <li>Hacemos lo posible para que Al Toque funcione siempre, pero puede haber fallas o mantenimientos. Si algo falla, escríbenos.</li>
+        <li>Al Toque no organiza los partidos y no responde por lo que pase en la cancha (lesiones, objetos perdidos, conducta de los asistentes).</li>
+        <li>Nada en estos términos limita los derechos que te da el Código de Protección y Defensa del Consumidor (Ley N.º 29571).</li>
+      </ul>
 
-        <h2>5. Organizadores</h2>
-        <p>
-          La cuenta es personal y se crea con Google o con correo y contraseña; hay que confirmar el correo. Quien organiza es
-          responsable de la realización del evento y de la atención a sus participantes.
-        </p>
+      <h2>6. Reclamos</h2>
+      <p>
+        Si tienes un problema con un pago, primero escríbele a quien organiza tu partido. Si el problema es con Al Toque o con tu plan, escríbenos a{" "}
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> contándonos qué pasó. Te respondemos lo antes posible. También puedes acudir al
+        Indecopi.
+      </p>
 
-        <h2>6. Planes de Al Toque</h2>
-        <ul>
-          <li>El primer mes es gratis y no pide tarjeta. Los precios vigentes están en la página de Precios.</li>
-          <li>Después, para crear eventos o torneos se paga un plan mensual o un pase por Yape o Plin. No hay cobros automáticos.</li>
-          <li>El plan se activa cuando confirmamos a mano que el pago llegó. Si no llegó, se rechaza y se indica el motivo.</li>
-          <li>Al vencer el plan, los eventos y torneos ya creados siguen funcionando.</li>
-          <li>Un pase se devuelve como pase si eliminas el evento o torneo antes de que empiece.</li>
-        </ul>
+      <h2>7. Cambios a estos términos</h2>
+      <p>
+        Si cambiamos algo importante, lo avisaremos en la aplicación antes de que empiece a regir. Los pagos ya hechos se rigen por los términos
+        vigentes cuando los hiciste.
+      </p>
 
-        <h2>7. Tus derechos</h2>
-        <p>
-          Puedes pedir el acceso, la corrección o la eliminación de tus datos personales (Ley N.º 29733) escribiendo a quien
-          organizó tu evento o a Al Toque.
-        </p>
-      </main>
-      <SiteFooter />
-    </>
+      <h2>8. Ley aplicable</h2>
+      <p>Estos términos se rigen por las leyes de la República del Perú.</p>
+    </LegalPage>
   );
 }

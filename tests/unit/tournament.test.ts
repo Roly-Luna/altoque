@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStandings, planProblem, planTournament, roundRobin } from "@/lib/tournament";
+import { computeStandings, isTournamentDay, liveState, planProblem, planTournament, roundRobin } from "@/lib/tournament";
 
 describe("roundRobin", () => {
   it.each([2, 3, 4, 5, 8, 16])("con %i equipos todos se cruzan exactamente una vez", (n) => {
@@ -39,5 +39,42 @@ describe("computeStandings", () => {
   it("suma 3/1/0, ignora partidos sin jugar y desempata por diferencia de goles", () => {
     const rows = computeStandings(teams, [match("a", "b", 1, 0), match("c", "b", 3, 0), match("a", "c", 2, 2), match("b", "a", null, null)]);
     expect(rows.map((r) => [r.team.id, r.points, r.played])).toEqual([["c", 4, 2], ["a", 4, 2], ["b", 0, 2]]);
+  });
+});
+
+describe("torneo en vivo", () => {
+  const startsAt = new Date("2026-12-12T19:00:00-05:00");
+  const t = { startsAt, minutes: 15, breakMinutes: 1, delayMinutes: 0 };
+  const at = (hhmm: string) => new Date(`2026-12-12T${hhmm}:00-05:00`);
+  const pending = () => Array.from({ length: 3 }, () => ({ home_goals: null as number | null, live: false }));
+
+  it("antes, durante y entre partidos según el horario", () => {
+    expect(liveState(pending(), t, at("18:50"))).toMatchObject({ phase: "before", next: 0 });
+    expect(liveState(pending(), t, at("19:05"))).toMatchObject({ phase: "playing", current: 0, next: 1, minute: 6 });
+  });
+
+  it("el partido marcado en vivo manda, y el atraso corre todo el horario", () => {
+    const matches = pending();
+    matches[1] = { home_goals: 2, live: true };
+    matches[0] = { home_goals: 1, live: false };
+    expect(liveState(matches, { ...t, delayMinutes: 10 }, at("19:30"))).toMatchObject({ phase: "playing", current: 1, next: 2, minute: 5 });
+  });
+
+  it("con todos los resultados, terminó; un partido en vivo no cuenta en la tabla", () => {
+    expect(liveState([{ home_goals: 1 }, { home_goals: 0 }], t, at("19:05")).phase).toBe("finished");
+    const rows = computeStandings(
+      [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+      ],
+      [{ home_team_id: "a", away_team_id: "b", home_goals: 3, away_goals: 0, live: true }],
+    );
+    expect(rows.every((r) => r.played === 0)).toBe(true);
+  });
+
+  it("es el día del torneo desde 3 horas antes", () => {
+    const day = { starts_at: startsAt, ends_at: at("21:00") };
+    expect(isTournamentDay(day, at("16:30"))).toBe(true);
+    expect(isTournamentDay(day, at("15:30"))).toBe(false);
   });
 });

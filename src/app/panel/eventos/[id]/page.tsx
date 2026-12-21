@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { Banknote, CalendarDays, Camera, ExternalLink, MapPin, Pencil, Repeat2, Video } from "lucide-react";
+import { Banknote, CalendarDays, Camera, ExternalLink, MapPin, Pencil, Repeat2, Shield, Video } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
-import { getOwnedEventWithStats } from "@/server/events";
+import { getOwnedEventWithStats, listEventTeams } from "@/server/events";
 import { listRegistrations } from "@/server/registrations";
 import { isAppError } from "@/server/errors";
 import { absoluteUrl } from "@/server/url";
@@ -9,16 +9,18 @@ import { ButtonLink, PageHeader, Progress, StatusBadge, cn } from "@/components/
 import { ShareButtons } from "@/components/share-buttons";
 import { EventStatusActions } from "@/components/event-status-actions";
 import { RegistrationsList } from "@/components/registrations-list";
-import { RosterCard } from "@/components/roster-card";
+import { RosterCard, type RosterPlayer } from "@/components/roster-card";
 import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
-import { announcementText, rosterEntries, rosterText } from "@/lib/share-text";
+import { announcementText, rosterEntries, rosterText, teamLabel } from "@/lib/share-text";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const organizer = await requireOrganizer();
   const { id } = await params;
   const event = await getOwnedEventWithStats(organizer.id, id).catch((e) => (isAppError(e) ? null : Promise.reject(e)));
   if (!event) notFound();
-  const registrations = await listRegistrations(organizer.id, event.id);
+  const [registrations, teams] = await Promise.all([listRegistrations(organizer.id, event.id), listEventTeams(event.id)]);
+  const shareTeams = teams.map((t) => ({ name: t.name, fullPaid: t.full_paid }));
+  const open = event.capacity - event.reserved_spots;
 
   const now = new Date();
   const finished = event.ends_at <= now;
@@ -33,17 +35,32 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     place,
     mapsUrl: event.maps_url,
     priceCents: event.price_cents,
-    yapePhone: organizer.yape_phone,
-    plinPhone: organizer.plin_phone,
-    holder: organizer.holder_name,
     notes: event.notes,
     hasDrone: event.has_drone,
     hasPhotos: event.has_photos,
-    free: event.capacity - event.taken,
+    teams: shareTeams,
+    free: open - event.taken,
     url,
   });
   const entries = rosterEntries(registrations);
-  const roster = rosterText({ name: event.name, startsAt: event.starts_at, endsAt: event.ends_at, place, capacity: event.capacity, entries, url });
+  const roster = rosterText({
+    name: event.name,
+    startsAt: event.starts_at,
+    endsAt: event.ends_at,
+    place,
+    priceCents: event.price_cents,
+    capacity: event.capacity,
+    reserved: event.reserved_spots,
+    teams: shareTeams,
+    entries,
+    url,
+  });
+  // Cada jugador de la lista sabe a qué pago pertenece, para marcar arquero o quitarlo.
+  const players: RosterPlayer[] = [];
+  for (const r of registrations.filter((x) => x.status !== "REJECTED")) {
+    const own = rosterEntries([r]);
+    own.forEach((e, index) => players.push({ ...e, regId: r.id, index, manual: r.method === "MANUAL", keepers: r.keepers }));
+  }
 
   const live = !finished && event.status !== "CANCELED";
 
@@ -67,6 +84,11 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             <li>
               <Banknote aria-hidden /> {formatMoney(event.price_cents)} por persona
             </li>
+            {teams.some((t) => t.name || t.full_paid) && (
+              <li>
+                <Shield aria-hidden /> {teams.map((t, i) => `${teamLabel(t, i)}${t.full_paid ? " (pagó completo)" : ""}`).join(" vs. ")}
+              </li>
+            )}
             {(event.has_drone || event.has_photos) && (
               <li>
                 {event.has_drone ? <Video aria-hidden /> : <Camera aria-hidden />}
@@ -82,7 +104,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           <section className="surface space-y-4 p-5">
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: "Cupos", value: `${event.taken}/${event.capacity}`, style: "" },
+                { label: event.reserved_spots ? `Cupos (+${event.reserved_spots} reservados)` : "Cupos", value: `${event.taken}/${open}`, style: "" },
                 { label: "Cobrado", value: formatMoney(event.approved_cents), style: "text-sky" },
                 { label: "Por validar", value: event.pending_count, style: event.pending_count ? "text-warn" : "" },
               ].map((d) => (
@@ -92,7 +114,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                 </div>
               ))}
             </div>
-            <Progress value={event.taken} max={event.capacity} label={`${event.taken} de ${event.capacity} cupos`} />
+            <Progress value={event.taken} max={open} label={`${event.taken} de ${open} cupos`} />
           </section>
           {live && <ShareButtons url={url} text={shareText} />}
           <div className="flex flex-wrap gap-2">
@@ -119,9 +141,21 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         </div>
         <div className="min-w-0 space-y-6">
           <RegistrationsList
-            registrations={registrations.map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null, paid_at: r.paid_at?.toISOString() ?? null }))}
+            // Los jugadores agregados a mano no tienen captura que revisar: solo aparecen en la lista.
+            registrations={registrations.filter((r) => r.method !== "MANUAL").map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null, paid_at: r.paid_at?.toISOString() ?? null }))}
           />
-          {(live || entries.length > 0) && <RosterCard entries={entries} capacity={event.capacity} text={roster} />}
+          {(live || entries.length > 0) && (
+            <RosterCard
+              eventId={event.id}
+              eventName={event.name}
+              players={players}
+              teams={teams}
+              capacity={event.capacity}
+              reserved={event.reserved_spots}
+              text={roster}
+              editable={live}
+            />
+          )}
         </div>
       </div>
     </div>

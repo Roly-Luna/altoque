@@ -12,7 +12,7 @@ export default async function PlanPage() {
   const [settings, payments] = await Promise.all([getSettings(), listPlanPayments(organizer.id)]);
   const plan = planStatus(organizer);
   const pending = payments.find((p) => p.status === "PENDING");
-  const title = { owner: "Cuenta de la empresa", trial: "Mes gratis", month: "Plan mensual", passes: "Pases", none: "Sin plan" }[plan.kind];
+  const title = { owner: "Cuenta de la empresa", trial: "Prueba gratis", month: "Plan mensual", passes: "Pases", none: "Sin plan" }[plan.kind];
 
   return (
     <div className="space-y-8">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { announcementText, friendlyHours, rosterEntries, rosterText, shoutDay, whatsappLink } from "@/lib/share-text";
+import { announcementText, friendlyHours, lineupText, longDay, publicName, rosterEntries, rosterText, shoutDay, whatsappLink } from "@/lib/share-text";
+import { drawTeams } from "@/lib/teams";
 
 const start = new Date("2026-12-18T20:00:00-05:00");
 const end = new Date("2026-12-18T21:00:00-05:00");
@@ -17,14 +18,34 @@ describe("mensajes para WhatsApp", () => {
     expect(friendlyHours(new Date("2026-12-18T11:30:00-05:00"), new Date("2026-12-18T13:00:00-05:00"))).toBe("11:30 am a 1 pm");
   });
 
-  it("arma el anuncio con cuota, medio de pago y prioridad por pago", () => {
-    const text = announcementText({ name: "Pichanga", startsAt: start, endsAt: end, place: "Estadio de Surquillo", priceCents: 1700, plinPhone: "920757062", holder: "Karol", free: 3, hasDrone: true, url: "https://x/e/p" });
-    expect(text).toContain("🗓️ VIERNES 18/12/26");
-    expect(text).toContain("📱 Plin 920757062 - KAROL");
-    expect(text).toContain("💰 Cuota 17 soles");
-    expect(text).toContain("🚨 PRIORIDAD POR PAGO");
-    expect(text).toContain("📹 DRON");
+  it("arma el anuncio corto, sin el número de Yape ni Plin", () => {
+    const text = announcementText({
+      name: "Pichanga Martes",
+      startsAt: start,
+      endsAt: end,
+      place: "DeporPlaza Costa Verde",
+      mapsUrl: "https://maps.app.goo.gl/abc",
+      priceCents: 1500,
+      free: 3,
+      hasDrone: true,
+      url: "https://x/e/p",
+    });
+    expect(text).toContain("⚽ *Pichanga Martes*");
+    expect(text).toContain("📅 Viernes 18 de diciembre");
+    expect(text).toContain("🕖 8 a 9 pm");
+    expect(text).toContain("🗺️ https://maps.app.goo.gl/abc");
+    expect(text).toContain("💰 S/ 15 por persona");
+    expect(text).toContain("📹 Con dron");
     expect(text).not.toContain("FOTOS");
+    expect(text).not.toMatch(/Yape|Plin|9\d{8}/);
+    expect(text.endsWith("Separa tu cupo y paga aquí 👇\nhttps://x/e/p")).toBe(true);
+    expect(text).not.toContain("\n\n\n");
+  });
+
+  it("el anuncio muestra los equipos con nombre", () => {
+    const text = announcementText({ name: "P", startsAt: start, endsAt: end, place: "C", priceCents: 1000, free: 7, url: "u", teams: [{ name: null, fullPaid: false }, { name: "Papis Galácticos FC", fullPaid: true }] });
+    expect(text).toContain("🆚 Equipo 1 vs. Papis Galácticos FC");
+    expect(longDay(start)).toBe("Viernes 18 de diciembre");
   });
 
   it("la lista numera jugadores, invitados y cupos libres", () => {
@@ -40,5 +61,51 @@ describe("mensajes para WhatsApp", () => {
     expect(text).toContain("3. Pedro ⏳");
     expect(text).toContain("\n5.\n");
     expect(text).toContain("Quedan 2 cupos");
+  });
+
+  it("la lista marca arqueros, reserva los cupos del rival y lo pone al final con 🆚", () => {
+    const entries = rosterEntries([
+      { payer_name: "Fabio", guest_names: ["Julio"], spots: 2, status: "APPROVED", keepers: [0] },
+      { payer_name: "Stefano", guest_names: [], spots: 1, status: "APPROVED", keepers: [] },
+    ]);
+    expect(entries.map((e) => e.keeper)).toEqual([true, false, false]);
+    const text = rosterText({
+      name: "Pichanga",
+      startsAt: start,
+      endsAt: end,
+      place: "Estadio de Surquillo",
+      priceCents: 1700,
+      capacity: 8,
+      reserved: 4,
+      teams: [{ name: null, fullPaid: false }, { name: "Papis Galácticos FC", fullPaid: true }],
+      entries,
+      url: "https://x",
+    });
+    expect(text).toContain("1. Fabio 🧤✅");
+    expect(text).toContain("💰 Cuota 17 soles");
+    expect(text).toContain("\n4.\n");
+    expect(text).not.toContain("\n5.");
+    expect(text).toContain("🆚");
+    expect(text).toContain("*PAPIS GALÁCTICOS FC*");
+    expect(text).toContain("Queda 1 cupo");
+  });
+
+  it("el nombre público es corto", () => {
+    expect(publicName("Carlos  ramírez Soto")).toBe("Carlos R.");
+    expect(publicName("Fabio")).toBe("Fabio");
+  });
+});
+
+describe("sorteo de equipos", () => {
+  const players = ["A", "B", "C", "D", "E", "F", "G"].map((name, i) => ({ name, paid: true, keeper: i < 2 }));
+  it("reparte parejo, con un arquero por equipo", () => {
+    const teams = drawTeams(players, 2, () => 0.5);
+    expect(teams.map((t) => t.length).sort()).toEqual([3, 4]);
+    expect(teams.every((t) => t.filter((p) => p.keeper).length === 1)).toBe(true);
+    expect(teams.flat().map((p) => p.name).sort()).toEqual(players.map((p) => p.name));
+  });
+  it("arma el mensaje de equipos", () => {
+    const text = lineupText("Pichanga", [{ label: "Rojos", players: [players[0]!, players[2]!] }]);
+    expect(text).toContain("*ROJOS*\n1. A 🧤\n2. C");
   });
 });

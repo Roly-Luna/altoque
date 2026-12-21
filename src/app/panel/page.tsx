@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Banknote, CalendarPlus, Check, ChevronRight, Hourglass, Plus, Repeat2, Users } from "lucide-react";
+import { Banknote, CalendarPlus, Check, ChevronDown, ChevronRight, Hourglass, Lightbulb, Plus, Repeat2, Users } from "lucide-react";
 import { requireOrganizer, type Organizer } from "@/server/session";
 import { listEvents, monthSummary, type EventWithStats } from "@/server/events";
 import { purgeOldReceipts } from "@/server/registrations";
@@ -24,6 +24,7 @@ export default async function PanelHome() {
       </PageHeader>
 
       {!started && <FirstSteps organizer={organizer} />}
+      <QuickGuide open={!started} />
 
       <section aria-label="Resumen del mes" className="stagger grid grid-cols-3 gap-2 sm:gap-4">
         <Stat icon={Banknote} label="Cobrado este mes" value={formatMoney(month.approved_cents)} tone="sky" />
@@ -70,6 +71,40 @@ export default async function PanelHome() {
         </section>
       )}
     </div>
+  );
+}
+
+const GUIDE = [
+  ["⚽", "Crea el partido", "En «Nuevo evento» pones cancha, hora, precio, cupos y equipos. Si un equipo ya te pagó todo, márcalo como «ya pagó completo»."],
+  ["📲", "Comparte el link", "En el evento toca «WhatsApp»: el mensaje sale listo, sin tu número de Yape. Todos pagan desde el link."],
+  ["✅", "Aprueba los pagos", "Te llega un correo con cada pago. Revisa en tu Yape o Plin que llegó y toca «Aprobar». Al jugador le llega la lista."],
+  ["🧤", "Arma la lista", "Toca 🧤 para marcar al arquero. «Agregar jugador» es para quien te pagó en efectivo. «Sortear equipos» los reparte parejo."],
+  ["🏆", "Torneos en vivo", "En un torneo pulsa «Empezar en vivo» y anota cada gol con «+ Gol». Todos ven el marcador y la tabla al instante."],
+] as const;
+
+/** Guía rápida de cómo usar la app: abierta al empezar, plegada después. */
+function QuickGuide({ open }: { open: boolean }) {
+  return (
+    <details open={open} className="surface group overflow-hidden">
+      <summary className="flex list-none items-center gap-3 p-4 sm:px-5">
+        <Lightbulb className="size-5 text-warn" aria-hidden />
+        <span className="flex-1 font-display text-lg font-bold">Cómo usar Al Toque</span>
+        <ChevronDown className="size-5 text-muted-fg transition group-open:rotate-180" aria-hidden />
+      </summary>
+      <ol className="grid gap-3 border-t p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
+        {GUIDE.map(([emoji, title, text], i) => (
+          <li key={title} className="rounded-2xl bg-muted p-4">
+            <p className="flex items-center gap-2 font-bold">
+              <span className="text-xl" aria-hidden>
+                {emoji}
+              </span>
+              {i + 1}. {title}
+            </p>
+            <p className="mt-1 text-sm text-muted-fg">{text}</p>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

@@ -68,7 +68,7 @@ describe("finanzas", () => {
     const date = toLimaParts(event.starts_at).date;
     for (const period of ["dia", "semana", "mes"] as const) {
       const report = await financeReport(organizer.id, period, date);
-      expect(report.totals).toEqual({ collected: 3000, yape: 3000, plin: 0, pending: 1500, players: 2 });
+      expect(report.totals).toEqual({ collected: 3000, yape: 3000, plin: 0, direct: 0, pending: 1500, players: 2 });
       expect(report.days.reduce((sum, d) => sum + d.cents, 0)).toBe(3000);
     }
     expect((await financeReport((await makeOrganizer()).id, "mes", date)).events).toEqual([]);
