@@ -7,7 +7,7 @@ import { settingsSchema } from "@/lib/validators";
 import { toast } from "./toast";
 import { Alert, Button, Card, Field, Input } from "./ui";
 
-type Values = Record<"holderName" | "yapePhone" | "plinPhone" | "priceMonth" | "priceEvent" | "priceTournament", string>;
+type Values = Record<"holderName" | "yapePhone" | "plinPhone" | "priceMonth" | "priceEvent" | "priceTournament" | "trialDays", string>;
 
 export function SettingsForm({ initial }: { initial: Values }) {
   const router = useRouter();
@@ -15,18 +15,20 @@ export function SettingsForm({ initial }: { initial: Values }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [applyToTrials, setApplyToTrials] = useState(false);
   const input = (key: keyof Values) => ({ id: key, value: values[key], "aria-invalid": !!errors[key], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setValues((v) => ({ ...v, [key]: e.target.value })) });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    const parsed = settingsSchema.safeParse(values);
+    const parsed = settingsSchema.safeParse({ ...values, applyToTrials });
     setErrors(parsed.success ? {} : issuesToFields(parsed.error.issues));
     if (!parsed.success) return;
     setSaving(true);
     try {
-      await api("/api/admin/ajustes", { method: "PATCH", json: values });
-      toast("Ajustes guardados");
+      const { trialsUpdated } = await api<{ trialsUpdated: number }>("/api/admin/ajustes", { method: "PATCH", json: { ...values, applyToTrials } });
+      toast(applyToTrials ? `Ajustes guardados · ${trialsUpdated} ${trialsUpdated === 1 ? "prueba actualizada" : "pruebas actualizadas"}` : "Ajustes guardados");
+      setApplyToTrials(false);
       router.refresh();
     } catch (e) {
       if (e instanceof ApiError) setErrors(e.fields);
@@ -63,6 +65,17 @@ export function SettingsForm({ initial }: { initial: Values }) {
             <Input {...input("priceTournament")} inputMode="decimal" />
           </Field>
         </div>
+        <h2 className="border-t pt-5 text-lg font-bold">Prueba gratis</h2>
+        <Field label="Días gratis para cuentas nuevas" htmlFor="trialDays" error={errors.trialDays} hint="0 = sin prueba gratis. Máximo 365.">
+          <Input {...input("trialDays")} inputMode="numeric" className="sm:max-w-40" />
+        </Field>
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+          <input type="checkbox" className="mt-0.5 size-5 accent-[var(--primary)]" checked={applyToTrials} onChange={(e) => setApplyToTrials(e.target.checked)} />
+          <span>
+            <strong className="block">Aplicar también a quienes están en su prueba ahora</strong>
+            <span className="text-muted-fg">Su prueba se recalcula desde el día en que crearon la cuenta. No cambia a quienes ya pagan un plan.</span>
+          </span>
+        </label>
         {error && <Alert tone="bad">{error}</Alert>}
         <Button type="submit" className="w-full sm:w-auto" loading={saving}>
           Guardar cambios

@@ -5,8 +5,10 @@ import { getPublicTournament, planFor } from "@/server/tournaments";
 import { Fixture } from "@/components/fixture";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { StandingsTable } from "@/components/standings-table";
+import { LiveBoard } from "@/components/live-board";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { formatCourt, formatDay, formatTime, formatTimeRange, mapsLink } from "@/lib/format";
-import { matchStart } from "@/lib/tournament";
+import { isTournamentDay, matchStart } from "@/lib/tournament";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -21,7 +23,10 @@ export default async function PublicTournamentPage({ params }: Props) {
   if (!detail) notFound();
   const { tournament: t, teams, matches } = detail;
   const { minutes } = planFor(t, teams.length);
-  const times = matches.map((_, i) => formatTime(matchStart(t.starts_at, i, minutes, t.break_minutes)));
+  const startsAt = new Date(t.starts_at.getTime() + t.delay_minutes * 60_000);
+  const times = matches.map((_, i) => formatTime(matchStart(startsAt, i, minutes, t.break_minutes)));
+  // El día del torneo la página se actualiza sola: marcador en vivo y ¡GOL!
+  const today = isTournamentDay(t);
 
   return (
     <>
@@ -43,6 +48,8 @@ export default async function PublicTournamentPage({ params }: Props) {
             </span>
           </p>
         </header>
+        {today && <AutoRefresh seconds={8} />}
+        {today && <LiveBoard teams={teams} matches={matches} startsAt={t.starts_at.toISOString()} minutes={minutes} breakMinutes={t.break_minutes} delayMinutes={t.delay_minutes} />}
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <section className="min-w-0 space-y-3">
           <h2 className="text-xl font-bold">Tabla de posiciones</h2>

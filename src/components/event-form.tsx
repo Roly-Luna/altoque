@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImageUp, MapPin, Users, Video, X } from "lucide-react";
+import { Camera, ImageUp, MapPin, Minus, Plus, Shield, Users, Video, X } from "lucide-react";
 import { api, ApiError, issuesToFields } from "@/lib/api";
 import { compressToFit } from "@/lib/receipt-image";
-import { eventSchema, MODALITIES, modalityLabel } from "@/lib/validators";
+import { eventSchema, MAX_EVENT_TEAMS, MIN_EVENT_TEAMS, MODALITIES, modalityLabel, playersPerTeam, reservedSpots } from "@/lib/validators";
 import { PlaceFields, type PlaceValues } from "./place-fields";
 import { FormError, FormSection } from "./form-section";
 import { toast } from "./toast";
@@ -19,6 +19,7 @@ export interface EventFormValues extends PlaceValues {
   notes: string;
   hasDrone: boolean;
   hasPhotos: boolean;
+  teams: { name: string; fullPaid: boolean }[];
 }
 
 interface Props {
@@ -120,6 +121,9 @@ export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFr
       </div>
 
       </FormSection>
+      <FormSection icon={Shield} tone="green" title="Equipos">
+        <TeamsFields values={values} error={errors.teams} onChange={(teams) => setValues((v) => ({ ...v, teams }))} />
+      </FormSection>
       <FormSection icon={Camera} tone="violet" title="Detalles opcionales">
       <div className="space-y-1.5">
         <p className="text-sm font-semibold">
@@ -183,5 +187,55 @@ export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFr
         {eventId ? "Guardar cambios" : "Crear evento"}
       </Button>
     </form>
+  );
+}
+
+/** Cuántos equipos juegan, sus nombres (opcionales) y si alguno ya pagó completo por fuera. */
+function TeamsFields({ values, error, onChange }: { values: EventFormValues; error?: string; onChange: (teams: EventFormValues["teams"]) => void }) {
+  const { teams } = values;
+  const capacity = Number(values.capacity) || 0;
+  const perTeam = playersPerTeam(capacity, teams.length);
+  const reserved = reservedSpots(capacity, teams);
+  const resize = (count: number) =>
+    onChange(Array.from({ length: Math.max(MIN_EVENT_TEAMS, Math.min(MAX_EVENT_TEAMS, count)) }, (_, i) => teams[i] ?? { name: "", fullPaid: false }));
+  const update = (i: number, patch: Partial<EventFormValues["teams"][number]>) => onChange(teams.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted p-3 pl-4">
+        <div>
+          <p className="font-bold">{teams.length} equipos</p>
+          <p className="text-sm text-muted-fg">{capacity >= teams.length ? `${perTeam} jugadores por equipo` : "Sube los cupos"}</p>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button variant="outline" className="size-11 px-0" onClick={() => resize(teams.length - 1)} disabled={teams.length <= MIN_EVENT_TEAMS} aria-label="Quitar un equipo">
+            <Minus className="size-5" />
+          </Button>
+          <span className="font-display w-9 text-center text-xl font-extrabold tabular" aria-live="polite">
+            {teams.length}
+          </span>
+          <Button variant="outline" className="size-11 px-0" onClick={() => resize(teams.length + 1)} disabled={teams.length >= MAX_EVENT_TEAMS} aria-label="Agregar un equipo">
+            <Plus className="size-5" />
+          </Button>
+        </div>
+      </div>
+      <ul className="space-y-2">
+        {teams.map((t, i) => (
+          <li key={i} className="grid gap-2 rounded-2xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <Input aria-label={`Nombre del equipo ${i + 1}`} placeholder={`Equipo ${i + 1} (nombre opcional)`} maxLength={40} value={t.name} onChange={(e) => update(i, { name: e.target.value })} />
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-semibold has-[:checked]:bg-primary-soft has-[:checked]:text-ok">
+              <input type="checkbox" className="size-5 accent-[var(--primary)]" checked={t.fullPaid} onChange={(e) => update(i, { fullPaid: e.target.checked })} />
+              Ya pagó completo
+            </label>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-sm font-medium text-bad">{error}</p>}
+      <p className="text-sm text-muted-fg">
+        {reserved > 0
+          ? `Se reservan ${reserved} cupos para ${teams.filter((t) => t.fullPaid).length === 1 ? "el equipo que ya pagó" : "los equipos que ya pagaron"}. Por el link se inscriben ${Math.max(0, capacity - reserved)}.`
+          : "Si un equipo ya te pagó todo junto, márcalo: sus cupos se reservan y por el link solo se inscriben los demás."}
+      </p>
+    </div>
   );
 }

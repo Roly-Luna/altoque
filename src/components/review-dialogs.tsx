@@ -8,8 +8,8 @@ import { Alert, Button, Input, cn } from "./ui";
 export interface Reviewable {
   id: string;
   payer: string;
-  method: "YAPE" | "PLIN";
-  operation_number: string;
+  method: "YAPE" | "PLIN" | "MANUAL";
+  operation_number: string | null;
   amount_cents: number;
   pending: boolean;
 }

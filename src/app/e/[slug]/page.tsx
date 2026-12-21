@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Camera, CalendarDays, MapPin, Megaphone, Navigation, Users, Video } from "lucide-react";
-import { getPublicEvent, isOpenForPayments } from "@/server/events";
+import { getPublicEvent, isOpenForPayments, listEventTeams } from "@/server/events";
+import { eventRoster } from "@/server/registrations";
+import { PlayersList } from "@/components/players-list";
+import { rosterEntries } from "@/lib/share-text";
 import { aiReaderConfigured } from "@/server/receipt-ai";
 import { CheckoutForm } from "@/components/checkout-form";
 import { Alert, IconTile, Progress } from "@/components/ui";
@@ -24,8 +27,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const event = await getPublicEvent((await params).slug);
   if (!event) notFound();
 
-  const free = Math.max(event.capacity - event.taken, 0);
-  const open = isOpenForPayments(event);
+  const [roster, teams] = await Promise.all([eventRoster(event.id), listEventTeams(event.id)]);
+  const open = event.capacity - event.reserved_spots;
+  const free = Math.max(open - event.taken, 0);
+  const receiving = isOpenForPayments(event);
   const court = formatCourt(event.field_label, event.court_label);
   const location = [event.address, event.district].filter(Boolean).join(" · ");
 
@@ -35,7 +40,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     <>
       <SiteHeader />
       <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-10 lg:py-10">
-        <section className="stagger space-y-4 lg:sticky lg:top-24">
+        <section className="stagger space-y-4">
           <div className="pitch overflow-hidden rounded-3xl">
             {event.photo_v && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -56,7 +61,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </div>
           </div>
 
-          <Progress value={event.taken} max={event.capacity} label={`${event.taken} de ${event.capacity} cupos ocupados`} />
+          <Progress value={event.taken} max={open} label={`${event.taken} de ${open} cupos ocupados`} />
 
           <ul className="surface divide-y">
             <li className="flex items-center gap-4 p-4">
@@ -103,13 +108,18 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               </li>
             )}
           </ul>
+          <div className="hidden lg:block">
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} />
+          </div>
         </section>
 
-        <section aria-label="Pagar mi cupo" className="min-w-0">
+        <section aria-label="Pagar mi cupo" className="min-w-0 space-y-6">
           {event.status === "CANCELED" ? (
             <Alert tone="bad">Este evento fue cancelado.</Alert>
-          ) : !open ? (
+          ) : !receiving ? (
             <Alert>Este evento ya no recibe pagos.</Alert>
+          ) : open <= 0 ? (
+            <Alert>Este partido ya tiene sus equipos completos.</Alert>
           ) : free === 0 ? (
             <Alert tone="warn">Ya no quedan cupos. Pregúntale a quien organiza si abre más.</Alert>
           ) : !event.yape_phone && !event.plin_phone ? (
@@ -128,6 +138,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               aiReader={aiReaderConfigured()}
             />
           )}
+          <div className="lg:hidden">
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} />
+          </div>
         </section>
       </main>
       <SiteFooter />

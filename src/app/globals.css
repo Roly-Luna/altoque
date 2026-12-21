@@ -80,6 +80,13 @@
   --animate-grow-y: grow-y 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
   --animate-sheet: sheet 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-fade: fade 0.2s ease-out;
+  --animate-float: float 6s ease-in-out infinite;
+
+  /* Letra pequeña un poco más grande: se lee mejor en el celular. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4rem;
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(14px); }
@@ -102,6 +109,10 @@
   }
   @keyframes fade {
     from { opacity: 0; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-14px) rotate(8deg); }
   }
 }
 
@@ -166,6 +177,48 @@
     background-color: #056b3d;
     background-image: repeating-linear-gradient(100deg, rgb(255 255 255 / 0.055) 0 56px, transparent 56px 112px);
     color: #fff;
+  }
+  /* Portada con césped en movimiento, líneas de cancha y brillos suaves. */
+  .pitch-live {
+    position: relative;
+    isolation: isolate;
+    background-color: #056b3d;
+    background-image: repeating-linear-gradient(100deg, rgb(255 255 255 / 0.06) 0 64px, transparent 64px 128px);
+    background-size: 256px 100%;
+    animation: pitch-slide 18s linear infinite;
+    color: #fff;
+  }
+  .pitch-live::before,
+  .pitch-live::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border-radius: 999px;
+    filter: blur(60px);
+    pointer-events: none;
+  }
+  .pitch-live::before {
+    width: 26rem;
+    height: 26rem;
+    left: -8rem;
+    top: -10rem;
+    background: rgb(200 245 54 / 0.28);
+    animation: glow 9s ease-in-out infinite;
+  }
+  .pitch-live::after {
+    width: 22rem;
+    height: 22rem;
+    right: -6rem;
+    bottom: -10rem;
+    background: rgb(46 226 131 / 0.3);
+    animation: glow 11s ease-in-out infinite reverse;
+  }
+  @keyframes pitch-slide {
+    to { background-position: 256px 0; }
+  }
+  @keyframes glow {
+    0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.8; }
+    50% { transform: translate(3rem, 2rem) scale(1.15); opacity: 1; }
   }
   /* Los hijos directos entran uno tras otro. */
   .stagger > * {

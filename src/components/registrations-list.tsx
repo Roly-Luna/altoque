@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, ImageIcon, Inbox, Mail, TriangleAlert, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
+import { METHOD_LABELS } from "@/lib/validators";
 import { ReceiptDialog, RejectDialog } from "./review-dialogs";
 import { toast } from "./toast";
 import { Alert, Button, EmptyState, StatusBadge, cn } from "./ui";
@@ -16,8 +17,8 @@ export interface RegistrationItem {
   spots: number;
   guest_names: string[];
   amount_cents: number;
-  method: "YAPE" | "PLIN";
-  operation_number: string;
+  method: "YAPE" | "PLIN" | "MANUAL";
+  operation_number: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
@@ -127,11 +128,13 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   <dt>Medio</dt>
                   <dt>N.º de operación</dt>
                   <dt>Fecha y hora del pago</dt>
-                  <dd className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : "text-[#0089ab] dark:text-[#5fd3f0]")}>
-                    {r.method === "YAPE" ? "Yape" : "Plin"}
+                  <dd className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : r.method === "PLIN" ? "text-[#0089ab] dark:text-[#5fd3f0]" : "")}>
+                    {METHOD_LABELS[r.method]}
                   </dd>
-                  <dd className="truncate font-mono font-bold">{r.operation_number}</dd>
-                  <dd className={cn("font-semibold tabular", !r.paid_at && "font-normal text-muted-fg")}>{r.paid_at ? time.format(new Date(r.paid_at)) : "Ver en la captura"}</dd>
+                  <dd className="truncate font-mono font-bold">{r.operation_number ?? "—"}</dd>
+                  <dd className={cn("font-semibold tabular", !r.paid_at && "font-normal text-muted-fg")}>
+                    {r.paid_at ? time.format(new Date(r.paid_at)) : r.method === "MANUAL" ? "Lo agregaste a mano" : "Ver en la captura"}
+                  </dd>
                 </dl>
                 {r.has_receipt && (
                   <button onClick={() => setReceiptFor(r)} className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline">

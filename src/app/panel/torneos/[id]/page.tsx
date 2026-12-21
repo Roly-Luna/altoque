@@ -9,9 +9,11 @@ import { Fixture } from "@/components/fixture";
 import { ShareButtons } from "@/components/share-buttons";
 import { StandingsTable } from "@/components/standings-table";
 import { TeamsManager } from "@/components/teams-manager";
+import { LiveBoard } from "@/components/live-board";
+import { ScheduleControls } from "@/components/schedule-controls";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { formatCourt, formatDay, formatTime, formatTimeRange } from "@/lib/format";
-import { matchStart } from "@/lib/tournament";
+import { isTournamentDay, matchStart } from "@/lib/tournament";
 
 export default async function TournamentPage({ params }: { params: Promise<{ id: string }> }) {
   const organizer = await requireOrganizer();
@@ -19,10 +21,13 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   if (!detail) notFound();
   const { tournament: t, teams, matches } = detail;
   const plan = planFor(t, teams.length);
-  const times = matches.map((_, i) => formatTime(matchStart(t.starts_at, i, plan.minutes, t.break_minutes)));
+  const startsAt = new Date(t.starts_at.getTime() + t.delay_minutes * 60_000);
+  const times = matches.map((_, i) => formatTime(matchStart(startsAt, i, plan.minutes, t.break_minutes)));
+  const hasResults = matches.some((m) => m.home_goals !== null);
+  const today = isTournamentDay(t);
   const place = [t.venue, formatCourt(t.field_label, t.court_label)].filter(Boolean).join(" · ");
   const url = await absoluteUrl(`/t/${t.slug}`);
-  const text = `🏆 ${t.name}\n${formatDay(t.starts_at)}, ${formatTimeRange(t.starts_at, t.ends_at)}\n📍 ${place}${t.maps_url ? `\n🗺️ ${t.maps_url}` : ""}\nPartidos y tabla en vivo 👉 ${url}`;
+  const text = `🏆 *${t.name}*\n\n📅 ${formatDay(t.starts_at)}\n🕖 ${formatTimeRange(t.starts_at, t.ends_at)}\n📍 ${place}${t.maps_url ? `\n🗺️ ${t.maps_url}` : ""}\n\nMarcador en vivo, partidos y tabla 👇\n${url}`;
 
   return (
     <div className="space-y-6">
@@ -40,6 +45,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
           </>
         }
       />
+      {today && <LiveBoard teams={teams} matches={matches} startsAt={t.starts_at.toISOString()} minutes={plan.minutes} breakMinutes={t.break_minutes} delayMinutes={t.delay_minutes} />}
       <ShareButtons url={url} text={text} />
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={`/t/${t.slug}`} variant="outline" size="sm" target="_blank">
@@ -59,10 +65,12 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
         <h2 className="text-xl font-bold">Tabla de posiciones</h2>
         <StandingsTable teams={teams} matches={matches} />
       </section>
-      <TeamsManager tournamentId={t.id} teams={teams} hasResults={matches.some((m) => m.home_goals !== null)} />
+      <ScheduleControls tournamentId={t.id} delay={t.delay_minutes} hasResults={hasResults} />
+      <TeamsManager tournamentId={t.id} teams={teams} hasResults={hasResults} />
       </div>
       <section className="min-w-0 space-y-3">
         <h2 className="text-xl font-bold">Partidos</h2>
+        <p className="text-sm text-muted-fg">Pulsa «Empezar en vivo» y anota cada gol con «+ Gol»: todos lo ven al instante. Al final, «Terminar partido».</p>
         <Fixture matches={matches} teams={teams} times={times} showLegs={t.legs === 2} editable />
       </section>
       </div>

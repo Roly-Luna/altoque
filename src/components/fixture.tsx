@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Flag, Minus, Play, Plus, Radio } from "lucide-react";
 import type { MatchRow, TeamRow } from "@/server/tournaments";
 import { api } from "@/lib/api";
 import { TeamBadge } from "./team-badge";
@@ -16,7 +16,7 @@ export function Fixture({ matches, teams, times, showLegs, editable }: { matches
       {matches.map((m, i) => (
         // La key incluye el resultado: al guardar, los inputs toman el valor del servidor.
         <MatchItem
-          key={`${m.id}:${m.home_goals}:${m.away_goals}`}
+          key={`${m.id}:${m.home_goals}:${m.away_goals}:${m.live}`}
           match={m}
           home={byId.get(m.home_team_id)!}
           away={byId.get(m.away_team_id)!}
@@ -52,9 +52,11 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
     }
   }
 
-  const played = match.home_goals !== null && match.away_goals !== null;
+  const played = match.home_goals !== null && match.away_goals !== null && !match.live;
   const score = (side: "home" | "away", team: TeamRow) =>
-    editable ? (
+    match.live ? (
+      <span className="font-display w-9 text-center text-2xl font-extrabold tabular text-bad">{match[`${side}_goals`]}</span>
+    ) : editable ? (
       <input
         inputMode="numeric"
         maxLength={2}
@@ -68,10 +70,17 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
     );
 
   return (
-    <li className="px-4 py-4">
+    <li className={cn("px-4 py-4", match.live && "bg-bad-soft/40")}>
       <div className="mb-1.5 flex items-center justify-between text-xs text-muted-fg">
-        <span className="tabular">{label}</span>
-        {editable && !dirty && (
+        <span className="flex items-center gap-2 tabular">
+          {label}
+          {match.live && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-bad px-2 py-0.5 font-bold text-white">
+              <Radio className="size-3 animate-pulse" aria-hidden /> EN VIVO
+            </span>
+          )}
+        </span>
+        {editable && !dirty && !match.live && (
           <span className="flex">
             <button type="button" disabled={first || busy} onClick={() => send({ move: "up" })} aria-label="Jugar antes" title="Jugar antes" className="rounded p-1 hover:bg-muted disabled:opacity-30">
               <ArrowUp className="size-4" aria-hidden />
@@ -97,6 +106,32 @@ function MatchItem({ match, home, away, label, editable, first, last }: { match:
           <span className="truncate">{away.name}</span>
         </span>
       </div>
+      {editable && match.live && (
+        <div className="mt-3 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            {(["home", "away"] as const).map((side) => (
+              <div key={side} className="flex items-center justify-center gap-1.5">
+                <Button variant="outline" size="sm" className="size-11 px-0" disabled={busy || match[`${side}_goals`] === 0} onClick={() => send({ goal: side, delta: -1 })} aria-label={`Quitar gol a ${(side === "home" ? home : away).name}`}>
+                  <Minus className="size-4" />
+                </Button>
+                <Button size="sm" className="h-11 flex-1 px-3" disabled={busy} onClick={() => send({ goal: side, delta: 1 })}>
+                  <Plus className="size-4" aria-hidden /> Gol
+                </Button>
+              </div>
+            ))}
+          </div>
+          <Button variant="outline" size="sm" className="w-full" loading={busy} onClick={() => send({ live: "finish" })}>
+            <Flag className="size-4" aria-hidden /> Terminar partido
+          </Button>
+        </div>
+      )}
+      {editable && !match.live && !dirty && match.home_goals === null && (
+        <div className="mt-3 flex justify-center">
+          <Button variant="outline" size="sm" loading={busy} onClick={() => send({ live: "start" })}>
+            <Play className="size-4" aria-hidden /> Empezar en vivo
+          </Button>
+        </div>
+      )}
       {dirty && (
         <div className="mt-3 flex items-center justify-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => setGoals(saved)} disabled={busy}>

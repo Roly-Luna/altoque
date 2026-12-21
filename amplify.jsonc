@@ -4,7 +4,7 @@
 // - Las migraciones de migrations/*.sql se aplican en cada deploy, antes de publicar la web.
 // Ver «Ramas y despliegue» en README.md.
 {
-  "name": "al-toque",
+  "name": "altoque-futbol",
   "deploy": {
     "install": "npm ci",
     "build": "npx adapter-nextjs build",
