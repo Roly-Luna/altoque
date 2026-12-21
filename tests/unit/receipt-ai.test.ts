@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { amountToCents, readingFromModel, readReceiptWithAI, signReading, verifiedReading } from "@/server/receipt-ai";
+import { amountToCents, paidAtFrom, readingFromModel, readReceiptWithAI, signReading, verifiedReading } from "@/server/receipt-ai";
 
 process.env.AUTH_SECRET = "test_secret_test_secret_test_secret_123";
 const image = { buffer: Buffer.from("imagen-de-prueba"), mime: "image/jpeg" };
@@ -46,9 +46,25 @@ describe("lectura de capturas con IA", () => {
 
   it("la lectura firmada solo vale para la misma imagen y el mismo evento", async () => {
     const token = await signReading("pichanga", image.buffer, { operationNumber: "123456", amountCents: 1700, date: null, time: null });
-    expect(await verifiedReading(token, "pichanga", image.buffer)).toEqual({ operationNumber: "123456", amountCents: 1700 });
+    expect(await verifiedReading(token, "pichanga", image.buffer)).toEqual({ operationNumber: "123456", amountCents: 1700, paidAt: null });
     expect(await verifiedReading(token, "otra", image.buffer)).toBeNull();
     expect(await verifiedReading(token, "pichanga", Buffer.from("otra imagen"))).toBeNull();
     expect(await verifiedReading(token + "x", "pichanga", image.buffer)).toBeNull();
+  });
+
+  it("convierte la fecha y hora de la captura a hora de Lima, y descarta fechas imposibles", () => {
+    const now = new Date("2026-12-21T17:00:00Z");
+    expect(paidAtFrom("2026-12-21", "11:55 AM", now)?.toISOString()).toBe("2026-12-21T16:55:00.000Z");
+    expect(paidAtFrom("2026-12-20", "12:32 PM", now)?.toISOString()).toBe("2026-12-20T17:32:00.000Z");
+    expect(paidAtFrom("2026-12-20", "12:05 AM", now)?.toISOString()).toBe("2026-12-20T05:05:00.000Z");
+    expect(paidAtFrom("2026-12-25", "08:00 PM", now)).toBeNull();
+    expect(paidAtFrom("2020-01-01", null, now)).toBeNull();
+    expect(paidAtFrom(null, "11:55 AM", now)).toBeNull();
+  });
+
+  it("la lectura firmada incluye la fecha del pago", async () => {
+    const date = new Date().toISOString().slice(0, 10);
+    const token = await signReading("pichanga", image.buffer, { operationNumber: "123456", amountCents: 1700, date, time: "12:00 AM" });
+    expect((await verifiedReading(token, "pichanga", image.buffer))?.paidAt).toBeInstanceOf(Date);
   });
 });

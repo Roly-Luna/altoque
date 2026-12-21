@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { env } from "./env";
 import { decodeSigned, encodeSigned } from "./session";
+import { limaDateTime } from "@/lib/format";
 
 // Lectura de la captura con IA (Adaption Labs). Es más precisa que el OCR del navegador con capturas
 // de bancos. Si no hay ADAPTION_API_KEY o todos los modelos fallan, el navegador usa su propio OCR.
@@ -138,11 +139,23 @@ interface ReadingToken {
   s: string; // evento
   o: string | null;
   a: number | null;
+  /** Fecha y hora del pago según la captura (ISO), o null. */
+  p: string | null;
   e: number;
 }
 
+/** «2026-12-21» + «11:55 AM» → instante en hora de Lima. null si no es creíble (futuro o de hace más de un año). */
+export function paidAtFrom(date: string | null, time: string | null, now = new Date()): Date | null {
+  if (!date) return null;
+  const m = time ? /^(\d{2}):(\d{2}) ([AP]M)$/.exec(time) : null;
+  const hour = m ? (Number(m[1]) % 12) + (m[3] === "PM" ? 12 : 0) : 12;
+  const at = limaDateTime(date, m ? `${String(hour).padStart(2, "0")}:${m[2]}` : "12:00");
+  if (Number.isNaN(at.getTime()) || at.getTime() > now.getTime() + 86_400_000 || at.getTime() < now.getTime() - 366 * 86_400_000) return null;
+  return at;
+}
+
 export function signReading(slug: string, buffer: Buffer, reading: AiReading) {
-  return encodeSigned({ h: imageHash(buffer), s: slug, o: reading.operationNumber, a: reading.amountCents, e: Date.now() + TOKEN_MINUTES * 60_000 } satisfies ReadingToken);
+  return encodeSigned({ h: imageHash(buffer), s: slug, o: reading.operationNumber, a: reading.amountCents, p: paidAtFrom(reading.date, reading.time)?.toISOString() ?? null, e: Date.now() + TOKEN_MINUTES * 60_000 } satisfies ReadingToken);
 }
 
 /** Valores leídos por la IA para ESTA imagen y ESTE evento, o null si el token no corresponde. */
@@ -150,5 +163,5 @@ export async function verifiedReading(token: unknown, slug: string, buffer: Buff
   if (typeof token !== "string" || token.length > 2000) return null;
   const t = await decodeSigned<ReadingToken>(token);
   if (!t || t.s !== slug || typeof t.e !== "number" || t.e < Date.now() || t.h !== imageHash(buffer)) return null;
-  return { operationNumber: t.o, amountCents: t.a };
+  return { operationNumber: t.o, amountCents: t.a, paidAt: t.p ? new Date(t.p) : null };
 }

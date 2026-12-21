@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImageIcon, Inbox, Mail, X } from "lucide-react";
+import { Check, ImageIcon, Inbox, Mail, TriangleAlert, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { ReceiptDialog, RejectDialog } from "./review-dialogs";
@@ -22,6 +22,8 @@ export interface RegistrationItem {
   reject_reason: string | null;
   has_receipt: boolean;
   email: string | null;
+  paid_at: string | null;
+  old_receipt: boolean;
   created_at: string;
 }
 
@@ -107,7 +109,7 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   </p>
                   {r.guest_names.length > 0 && <p className="truncate text-sm text-muted-fg">{r.guest_names.join(", ")}</p>}
                   <p className="mt-1 text-xs text-muted-fg">
-                    {time.format(new Date(r.created_at))}
+                    Enviado {time.format(new Date(r.created_at))}
                     {r.email && (
                       <span className="ml-2 inline-flex items-center gap-1">
                         · <Mail className="size-3.5" aria-hidden /> le avisamos por correo
@@ -120,19 +122,28 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   <StatusBadge status={r.status} />
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted px-4 py-2.5 text-sm">
-                <span className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : "text-[#0089ab] dark:text-[#5fd3f0]")}>
-                  {r.method === "YAPE" ? "Yape" : "Plin"}
-                </span>
-                <span>
-                  Op. <strong className="font-mono">{r.operation_number}</strong>
-                </span>
+              <div className="mt-3 rounded-2xl bg-muted p-3 text-sm">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 [&_dt]:text-xs [&_dt]:text-muted-fg">
+                  <dt>Medio</dt>
+                  <dt>N.º de operación</dt>
+                  <dt>Fecha y hora del pago</dt>
+                  <dd className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : "text-[#0089ab] dark:text-[#5fd3f0]")}>
+                    {r.method === "YAPE" ? "Yape" : "Plin"}
+                  </dd>
+                  <dd className="truncate font-mono font-bold">{r.operation_number}</dd>
+                  <dd className={cn("font-semibold tabular", !r.paid_at && "font-normal text-muted-fg")}>{r.paid_at ? time.format(new Date(r.paid_at)) : "Ver en la captura"}</dd>
+                </dl>
                 {r.has_receipt && (
-                  <button onClick={() => setReceiptFor(r)} className="ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                  <button onClick={() => setReceiptFor(r)} className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline">
                     <ImageIcon className="size-4" aria-hidden /> Ver captura
                   </button>
                 )}
               </div>
+              {r.old_receipt && (
+                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-warn">
+                  <TriangleAlert className="size-4 shrink-0" aria-hidden /> La captura es de antes de que crearas este evento. Revísala bien.
+                </p>
+              )}
               {r.status === "REJECTED" && r.reject_reason && <p className="mt-2 text-sm text-bad">Motivo: {r.reject_reason}</p>}
               {r.status === "PENDING" && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
