@@ -129,11 +129,11 @@ describe("configuración incompleta (causa del error en /ingresar)", () => {
 
   it("en Amplify corrige un APP_URL de localhost o de otro subdominio", () => {
     process.env.AMPLIFY_BACKEND_BRANCH_ARN = "arn:aws:x";
-    process.env.AMPLIFY_APP_URL = "https://altoque-49l6rl.amplify.app";
+    process.env.AMPLIFY_APP_URL = "https://altoque-futbol.amplify.app";
     try {
-      for (const wrong of ["http://localhost:3000", "https://al-toque.amplify.app", "", "altoque-49l6rl.amplify.app/"]) {
+      for (const wrong of ["http://localhost:3000", "https://al-toque.amplify.app", "", "altoque-futbol.amplify.app/"]) {
         process.env.APP_URL = wrong;
-        expect(env().APP_URL).toBe("https://altoque-49l6rl.amplify.app");
+        expect(env().APP_URL).toBe("https://altoque-futbol.amplify.app");
       }
       process.env.APP_URL = "https://altoque.pe/";
       expect(env().APP_URL).toBe("https://altoque.pe");
