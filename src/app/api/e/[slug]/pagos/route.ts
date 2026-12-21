@@ -26,6 +26,7 @@ export const POST = publicRoute<{ slug: string }>(async ({ req, params }) => {
       acceptTerms: form.get("acceptTerms") === "true",
     },
     receipt,
+    ai?.paidAt ?? null,
   );
   await notifyPaymentSubmitted(result.code, appOrigin(req));
   return result;

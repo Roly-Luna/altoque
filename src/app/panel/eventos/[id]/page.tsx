@@ -119,7 +119,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         </div>
         <div className="min-w-0 space-y-6">
           <RegistrationsList
-            registrations={registrations.map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null }))}
+            registrations={registrations.map((r) => ({ ...r, created_at: r.created_at.toISOString(), reviewed_at: r.reviewed_at?.toISOString() ?? null, paid_at: r.paid_at?.toISOString() ?? null }))}
           />
           {(live || entries.length > 0) && <RosterCard entries={entries} capacity={event.capacity} text={roster} />}
         </div>

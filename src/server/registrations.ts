@@ -27,6 +27,10 @@ export interface RegistrationRow {
   has_receipt: boolean;
   /** Correo opcional del jugador para avisarle: solo lo ve quien organiza. */
   email: string | null;
+  /** Fecha y hora del pago según la captura, si se pudo leer. */
+  paid_at: Date | null;
+  /** La captura es de antes de crear el evento: posible captura vieja. */
+  old_receipt: boolean;
   created_at: Date;
   reviewed_at: Date | null;
 }
@@ -34,7 +38,8 @@ export interface RegistrationRow {
 /** Nombre comparable: sin tildes, mayúsculas ni espacios de más. */
 const personKey = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
-export async function submitPayment(slug: string, input: unknown, receipt: { buffer: Buffer; mime: string }) {
+/** paidAt: fecha del pago leída de la captura por la IA (firmada); nunca viene del navegador. */
+export async function submitPayment(slug: string, input: unknown, receipt: { buffer: Buffer; mime: string }, paidAt: Date | null = null) {
   const data = parse(checkoutSchema, input);
   const guests = guestNames(data.guests, data.spots);
   try {
@@ -101,8 +106,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       const inserted = await client.query<{ code: string }>(
         `INSERT INTO registrations
            (event_id, organizer_id, code, payer_name, spots, guest_names, amount_cents,
-            method, operation_number, receipt, receipt_mime, email, terms_accepted_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, now())
+            method, operation_number, receipt, receipt_mime, email, paid_at, terms_accepted_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, now())
          RETURNING code`,
         [
           event.id,
@@ -117,6 +122,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
           receipt.buffer,
           receipt.mime,
           data.email,
+          paidAt,
         ],
       );
       return { code: inserted.rows[0]!.code };
@@ -165,10 +171,12 @@ export async function getPaymentByCode(code: string) {
 export async function listRegistrations(organizerId: string, eventId: string) {
   assertUuid(eventId, "El evento");
   return query<RegistrationRow>(
-    `SELECT id, event_id, code, payer_name, spots, guest_names, amount_cents, method,
-            operation_number, status, reject_reason, receipt IS NOT NULL AS has_receipt, email, created_at, reviewed_at
-       FROM registrations WHERE event_id = $1 AND organizer_id = $2
-      ORDER BY (status = 'PENDING') DESC, created_at ASC`,
+    `SELECT r.id, r.event_id, r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents, r.method,
+            r.operation_number, r.status, r.reject_reason, r.receipt IS NOT NULL AS has_receipt, r.email, r.paid_at,
+            COALESCE(r.paid_at < e.created_at - interval '1 day', false) AS old_receipt, r.created_at, r.reviewed_at
+       FROM registrations r JOIN events e ON e.id = r.event_id
+      WHERE r.event_id = $1 AND r.organizer_id = $2
+      ORDER BY (r.status = 'PENDING') DESC, r.created_at ASC`,
     [eventId, organizerId],
   );
 }
