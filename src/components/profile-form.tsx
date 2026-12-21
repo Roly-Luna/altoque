@@ -48,7 +48,7 @@ export function ProfileForm({ initial }: { initial: Values }) {
 
   return (
     <form onSubmit={submit} noValidate className="surface space-y-5 p-5 sm:p-6">
-      <Field label="Tu nombre (visible en tus eventos)" htmlFor="name" error={errors.name}>
+      <Field label="Tu nombre (visible en tus versus)" htmlFor="name" error={errors.name}>
         <Input id="name" autoComplete="name" value={values.name} onChange={set("name")} />
       </Field>
       <Field label="Titular de Yape/Plin" htmlFor="holderName" error={errors.holderName} hint="Tal como aparece al pagarte, para que confíen.">

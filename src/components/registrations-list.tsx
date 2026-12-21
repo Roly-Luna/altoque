@@ -96,12 +96,12 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
         <EmptyState
           icon={Inbox}
           title={registrations.length === 0 ? "Aún no hay pagos" : "Nada por aquí"}
-          text={registrations.length === 0 ? "Comparte el link del evento: cuando alguien pague, aparecerá aquí con su captura." : "No hay pagos con este estado."}
+          text={registrations.length === 0 ? "Comparte el link del versus: cuando alguien pague, aparecerá aquí con su captura." : "No hay pagos con este estado."}
         />
       ) : (
         <ul className="stagger space-y-3">
           {shown.map((r) => (
-            <li key={r.id} className="surface p-4">
+            <li key={r.id} className={cn("surface p-4 sm:p-5", r.status === "PENDING" && "border-warn/60")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-lg font-bold leading-tight">
@@ -119,32 +119,38 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-display mb-1 text-lg font-extrabold tabular">{formatMoney(r.amount_cents)}</p>
+                  <p className="font-display mb-1 text-xl font-extrabold tabular">{formatMoney(r.amount_cents)}</p>
                   <StatusBadge status={r.status} />
                 </div>
               </div>
-              <div className="mt-3 rounded-2xl bg-muted p-3 text-sm">
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 [&_dt]:text-xs [&_dt]:text-muted-fg">
-                  <dt>Medio</dt>
-                  <dt>N.º de operación</dt>
-                  <dt>Fecha y hora del pago</dt>
-                  <dd className={cn("font-semibold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : r.method === "PLIN" ? "text-[#0089ab] dark:text-[#5fd3f0]" : "")}>
-                    {METHOD_LABELS[r.method]}
-                  </dd>
-                  <dd className="truncate font-mono font-bold">{r.operation_number ?? "—"}</dd>
-                  <dd className={cn("font-semibold tabular", !r.paid_at && "font-normal text-muted-fg")}>
-                    {r.paid_at ? time.format(new Date(r.paid_at)) : r.method === "MANUAL" ? "Lo agregaste a mano" : "Ver en la captura"}
-                  </dd>
+              <div className="mt-4 overflow-hidden rounded-2xl border bg-muted/60">
+                <dl className="grid grid-cols-3 divide-x text-center">
+                  <div className="flex flex-col items-center justify-center gap-1 px-2 py-3">
+                    <dt className="text-xs font-semibold text-muted-fg">Medio</dt>
+                    <dd className={cn("font-extrabold", r.method === "YAPE" ? "text-[#742284] dark:text-[#d58be3]" : r.method === "PLIN" ? "text-[#0089ab] dark:text-[#5fd3f0]" : "")}>
+                      {METHOD_LABELS[r.method]}
+                    </dd>
+                  </div>
+                  <div className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 py-3">
+                    <dt className="text-xs font-semibold text-muted-fg">N.º de operación</dt>
+                    <dd className="max-w-full truncate font-mono font-bold tracking-wide">{r.operation_number ?? "—"}</dd>
+                  </div>
+                  <div className="flex flex-col items-center justify-center gap-1 px-2 py-3">
+                    <dt className="text-xs font-semibold text-muted-fg">Fecha y hora del pago</dt>
+                    <dd className={cn("font-bold tabular", !r.paid_at && "font-normal text-muted-fg")}>
+                      {r.paid_at ? time.format(new Date(r.paid_at)) : r.method === "MANUAL" ? "Lo agregaste a mano" : "Ver en la captura"}
+                    </dd>
+                  </div>
                 </dl>
                 {r.has_receipt && (
-                  <button onClick={() => setReceiptFor(r)} className="mt-2 inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                  <button onClick={() => setReceiptFor(r)} className="flex w-full items-center justify-center gap-1.5 border-t bg-card/60 py-2.5 text-sm font-bold text-primary transition hover:bg-primary-soft">
                     <ImageIcon className="size-4" aria-hidden /> Ver captura
                   </button>
                 )}
               </div>
               {r.old_receipt && (
                 <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-warn">
-                  <TriangleAlert className="size-4 shrink-0" aria-hidden /> La captura es de antes de que crearas este evento. Revísala bien.
+                  <TriangleAlert className="size-4 shrink-0" aria-hidden /> La captura es de antes de que crearas este versus. Revísala bien.
                 </p>
               )}
               {r.status === "REJECTED" && r.reject_reason && <p className="mt-2 text-sm text-bad">Motivo: {r.reject_reason}</p>}

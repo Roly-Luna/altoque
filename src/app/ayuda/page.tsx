@@ -24,7 +24,7 @@ const TOPICS = [
       ["¿Al Toque recibe el dinero de mis jugadores?", "No. Va directo a tu Yape o Plin y no cobramos comisión."],
       ["¿Al Toque verifica que el pago llegó?", "No. Leemos la captura, pero no tenemos acceso a tu cuenta. Antes de aprobar, busca la operación en tu app."],
       ["¿Cómo repito mi partido de cada semana?", "En tu panel, toca «Reutilizar» en el partido anterior. Solo revisas la fecha."],
-      ["¿Qué pasa cuando termina mi prueba gratis?", "Tus eventos creados siguen funcionando. Para crear nuevos eliges el plan mensual o un pase por evento o torneo."],
+      ["¿Qué pasa cuando termina mi prueba gratis?", "Tus versus creados siguen funcionando. Para crear nuevos eliges el plan mensual o un pase por versus o torneo."],
       ["¿Cómo pago mi plan?", "En «Mi plan», por Yape o Plin. Revisamos el pago a mano y activamos tu plan al confirmarlo."],
       ["No me llega el correo de confirmación", "Mira en Spam y pide otro desde «Enviar otra vez». El enlace vence en 1 hora."],
     ],

@@ -97,7 +97,7 @@ export default function PrivacyPage() {
           El registro del pago (nombre, monto, medio y número de operación) se guarda mientras la cuenta de quien organiza exista, porque es su
           historial de cobros.
         </li>
-        <li>Los datos de una cuenta de organizador se guardan mientras la cuenta exista. Si pides borrarla, la eliminamos junto con sus eventos.</li>
+        <li>Los datos de una cuenta de organizador se guardan mientras la cuenta exista. Si pides borrarla, la eliminamos junto con sus versus.</li>
       </ul>
 
       <h2>6. Cómo cuidamos tus datos</h2>

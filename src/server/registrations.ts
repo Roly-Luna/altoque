@@ -65,8 +65,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
         [slug],
       );
       const event = rows[0];
-      if (!event) throw notFound("El evento");
-      if (event.status !== "OPEN" || event.starts_at <= new Date()) throw invalidState("Este evento ya no recibe pagos.");
+      if (!event) throw notFound("El versus");
+      if (event.status !== "OPEN" || event.starts_at <= new Date()) throw invalidState("Este versus ya no recibe pagos.");
       if ((data.method === "YAPE" && !event.yape_phone) || (data.method === "PLIN" && !event.plin_phone)) {
         throw new AppError("VALIDATION_ERROR", "Quien organiza no recibe pagos por ese medio.", { method: "Medio no disponible" });
       }
@@ -75,7 +75,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
         [event.id],
       );
       const free = event.capacity - event.reserved_spots - taken.rows[0]!.taken;
-      if (free <= 0) throw new AppError("EVENT_FULL", "Ya no quedan cupos para este evento.");
+      if (free <= 0) throw new AppError("EVENT_FULL", "Ya no quedan cupos para este versus.");
       if (data.spots > free) {
         throw new AppError("EVENT_FULL", `Solo quedan ${free} cupo(s). Reduce la cantidad.`, { spots: `Máximo ${free}` });
       }
@@ -176,7 +176,7 @@ export async function getPaymentByCode(code: string) {
 }
 
 export async function listRegistrations(organizerId: string, eventId: string) {
-  assertUuid(eventId, "El evento");
+  assertUuid(eventId, "El versus");
   return query<RegistrationRow>(
     `SELECT r.id, r.event_id, r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents, r.method,
             r.operation_number, r.status, r.reject_reason, r.keepers, r.receipt IS NOT NULL AS has_receipt, r.email, r.paid_at,
@@ -207,7 +207,7 @@ export async function eventRoster(eventId: string) {
 
 /** Jugadores que quien organiza agrega a mano: le pagaron directo (efectivo, a su Yape fuera de la app, etc.). */
 export async function addManualPlayers(organizerId: string, eventId: string, input: unknown) {
-  assertUuid(eventId, "El evento");
+  assertUuid(eventId, "El versus");
   const { players } = parse(manualPlayersSchema, input);
   return transaction(async (client) => {
     const { rows } = await client.query<{ id: string; price_cents: number; capacity: number; reserved_spots: number; status: string; ends_at: Date }>(
@@ -215,16 +215,16 @@ export async function addManualPlayers(organizerId: string, eventId: string, inp
       [eventId, organizerId],
     );
     const event = rows[0];
-    if (!event) throw notFound("El evento");
-    if (event.status === "CANCELED") throw invalidState("El evento está cancelado.");
-    if (event.ends_at <= new Date()) throw invalidState("El evento ya terminó.");
+    if (!event) throw notFound("El versus");
+    if (event.status === "CANCELED") throw invalidState("El versus está cancelado.");
+    if (event.ends_at <= new Date()) throw invalidState("El versus ya terminó.");
     const taken = await client.query<{ taken: number }>(
       `SELECT COALESCE(SUM(spots),0)::int AS taken FROM registrations WHERE event_id = $1 AND status IN ('PENDING','APPROVED')`,
       [eventId],
     );
     const free = event.capacity - event.reserved_spots - taken.rows[0]!.taken;
     if (players.length > free) {
-      throw new AppError("EVENT_FULL", free > 0 ? `Solo quedan ${free} cupo(s). Sube los cupos del evento para agregar más.` : "No quedan cupos. Sube los cupos del evento para agregar más.");
+      throw new AppError("EVENT_FULL", free > 0 ? `Solo quedan ${free} cupo(s). Sube los cupos del versus para agregar más.` : "No quedan cupos. Sube los cupos del versus para agregar más.");
     }
     for (const player of players) {
       await client.query(

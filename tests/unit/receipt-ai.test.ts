@@ -44,7 +44,7 @@ describe("lectura de capturas con IA", () => {
     expect(JSON.parse(init.body).model).toBe("gemma-4-31b-it");
   });
 
-  it("la lectura firmada solo vale para la misma imagen y el mismo evento", async () => {
+  it("la lectura firmada solo vale para la misma imagen y el mismo versus", async () => {
     const token = await signReading("pichanga", image.buffer, { operationNumber: "123456", amountCents: 1700, date: null, time: null });
     expect(await verifiedReading(token, "pichanga", image.buffer)).toEqual({ operationNumber: "123456", amountCents: 1700, paidAt: null });
     expect(await verifiedReading(token, "otra", image.buffer)).toBeNull();

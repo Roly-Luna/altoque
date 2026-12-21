@@ -31,14 +31,14 @@ describe("mensajes para WhatsApp", () => {
       url: "https://x/e/p",
     });
     expect(text).toContain("⚽ *Pichanga Martes*");
-    expect(text).toContain("📅 Viernes 18 de diciembre");
+    expect(text).toContain("🗓️ Viernes 18 de diciembre");
     expect(text).toContain("🕖 8 a 9 pm");
     expect(text).toContain("🗺️ https://maps.app.goo.gl/abc");
     expect(text).toContain("💰 S/ 15 por persona");
     expect(text).toContain("📹 Con dron");
     expect(text).not.toContain("FOTOS");
     expect(text).not.toMatch(/Yape|Plin|9\d{8}/);
-    expect(text.endsWith("Separa tu cupo y paga aquí 👇\nhttps://x/e/p")).toBe(true);
+    expect(text.endsWith("👉 *Separa tu cupo aquí:* pagas desde tu celular y subes la captura 👇\nhttps://x/e/p")).toBe(true);
     expect(text).not.toContain("\n\n\n");
   });
 

@@ -248,7 +248,7 @@ export const resetSchema = z.object({ token: z.string().min(8).max(500), ref: z.
 
 export const PLANS = ["MONTH", "EVENT", "TOURNAMENT"] as const;
 export type Plan = (typeof PLANS)[number];
-export const PLAN_LABELS: Record<Plan, string> = { MONTH: "Plan mensual", EVENT: "Pase por evento", TOURNAMENT: "Pase por torneo" };
+export const PLAN_LABELS: Record<Plan, string> = { MONTH: "Plan mensual", EVENT: "Pase por versus", TOURNAMENT: "Pase por torneo" };
 
 export const planPaymentSchema = z.object({
   plan: z.enum(PLANS, { error: "Elige un plan" }),

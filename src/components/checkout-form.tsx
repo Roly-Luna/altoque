@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock, Minus, Plus, Undo2 } from "lucide-react";
+import { Check, Lock, Minus, Plus, Smartphone, Undo2 } from "lucide-react";
 import { Alert, Button, Field, Input, cn } from "./ui";
 import { PayTo, type Payee } from "./pay-to";
 import { ReceiptField, useReceipt } from "./receipt-reader";
@@ -20,17 +20,17 @@ interface Props {
 }
 
 /** Paso numerado: al completarse, el número se vuelve un check. */
-export function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: ReactNode }) {
+export function Step({ n, title, done, active, children }: { n: number; title: ReactNode; done: boolean; active?: boolean; children: ReactNode }) {
   return (
-    <fieldset className="surface min-w-0 space-y-4 p-4 sm:p-6">
+    <fieldset className={cn("surface min-w-0 space-y-4 p-4 transition-colors sm:p-6", active && "border-primary/50")}>
       <legend className="sr-only">
         Paso {n}: {title} {done && "(listo)"}
       </legend>
       <p className="flex items-center gap-3" aria-hidden>
-        <span className={cn("flex size-8 items-center justify-center rounded-full text-sm font-extrabold transition-colors", done ? "bg-primary text-primary-fg" : "bg-lime text-lime-fg")}>
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full font-extrabold transition-colors", done ? "bg-primary text-primary-fg" : "bg-lime text-lime-fg", active && "attention")}>
           {done ? <Check className="size-5 animate-pop" strokeWidth={3} /> : n}
         </span>
-        <span className="font-display text-lg font-bold">{title}</span>
+        <span className="font-display text-xl font-extrabold leading-tight">{title}</span>
       </p>
       {children}
     </fieldset>
@@ -60,6 +60,8 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
   const total = priceCents * spots;
   const receipt = useReceipt(total, aiReader ? `/api/e/${slug}/captura` : undefined);
   const person = checkoutSchema.safeParse({ fullName, email, spots: 1, method, operationNumber: "0000", receiptAmountCents: 1, acceptTerms: true });
+  const label = method === "YAPE" ? "Yape" : "Plin";
+  const current = !person.success ? 1 : !receipt.file ? 2 : !receipt.ready ? 3 : 4;
   const clear = (key: string) => setErrors((e) => ({ ...e, [key]: "" }));
 
   function changeSpots(next: number) {
@@ -133,7 +135,9 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
 
   return (
     <form onSubmit={submit} noValidate className="stagger space-y-4">
-      <Step n={1} title="¿Quién juega?" done={person.success}>
+      <HowToPay holder={payee.holderName} />
+
+      <Step n={1} title="Tus datos" done={person.success} active={current === 1}>
         <Field label="Nombre completo" htmlFor="fullName" error={errors.fullName}>
           <Input
             id="fullName"
@@ -202,12 +206,22 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         )}
       </Step>
 
-      <Step n={2} title="Paga en tu app" done={!!receipt.file}>
+      <Step n={2} title={<>Paga con <strong>tu</strong> app de {label}</>} done={!!receipt.file} active={current === 2}>
         <PayTo payee={payee} total={total} method={method} onMethod={setMethod} />
-        <p className="text-center text-sm text-muted-fg">Abre tu app, paga, toma captura y vuelve aquí.</p>
+        <ol className="space-y-2.5 rounded-2xl bg-muted p-4 text-[0.95rem] leading-snug">
+          <PayLine n={1}>
+            Abre <strong>tu app de {label}</strong> en tu celular. <strong>No cierres esta página.</strong>
+          </PayLine>
+          <PayLine n={2}>
+            Paga <strong>{formatMoney(total)}</strong> al número de arriba{payee.qrUrl ? " o escanea el QR" : ""}.
+          </PayLine>
+          <PayLine n={3}>
+            <strong>Toma captura</strong> de la pantalla de «pago exitoso» y vuelve aquí.
+          </PayLine>
+        </ol>
       </Step>
 
-      <Step n={3} title="Sube tu captura" done={receipt.ready}>
+      <Step n={3} title="Sube la captura de tu pago" done={receipt.ready} active={current === 3}>
         <ReceiptField receipt={receipt} total={total} error={errors.file || errors.operationNumber} mismatchHint="Revisa cuántos juegan o sube la captura correcta." />
       </Step>
 
@@ -259,11 +273,59 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
             </div>
           </div>
         )}
-        <Button type="submit" size="lg" className="w-full" loading={sending} disabled={receipt.state === "reading"}>
-          {sending ? "Enviando…" : `Enviar mi pago de ${formatMoney(total)}`}
+        <Button type="submit" size="lg" className={cn("w-full", current === 4 && !sending && "shine")} loading={sending} disabled={receipt.state === "reading"}>
+          {sending ? "Enviando…" : "Enviar captura y separar mi cupo"}
         </Button>
+        <p className="text-center text-sm text-muted-fg">
+          Quien organiza revisa tu captura y <strong className="text-fg">te confirma el cupo</strong>.
+        </p>
       </div>
     </form>
+  );
+}
+
+/** Aviso de arriba: deja claro que aquí no se cobra, se paga desde el celular. */
+function HowToPay({ holder }: { holder: string }) {
+  const steps = [
+    ["✍️", "Pon tu nombre"],
+    ["📲", "Paga con tu Yape o Plin"],
+    ["📸", "Sube la captura"],
+  ] as const;
+  return (
+    <div className="surface overflow-hidden">
+      <div className="flex items-start gap-3 bg-lime/25 p-4 sm:p-5">
+        <span className="wiggle flex size-11 shrink-0 items-center justify-center rounded-2xl bg-lime text-lime-fg">
+          <Smartphone className="size-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-xl font-extrabold leading-tight">¿Cómo separo mi cupo?</h2>
+          <p className="mt-1 leading-snug">
+            <strong>Esta página no cobra.</strong> Pagas desde <strong>tu Yape o Plin</strong>, directo a <strong>{holder}</strong>, y aquí solo <strong>subes la captura</strong>.
+          </p>
+        </div>
+      </div>
+      <ol className="grid grid-cols-3 divide-x text-center">
+        {steps.map(([emoji, text], i) => (
+          <li key={text} className="flex flex-col items-center gap-1 px-2 py-3">
+            <span className="animate-pop text-2xl" style={{ animationDelay: `${150 + i * 120}ms` }} aria-hidden>
+              {emoji}
+            </span>
+            <span className="text-sm font-bold leading-tight">
+              {i + 1}. {text}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function PayLine({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-fg text-xs font-extrabold text-bg">{n}</span>
+      <span>{children}</span>
+    </li>
   );
 }
 

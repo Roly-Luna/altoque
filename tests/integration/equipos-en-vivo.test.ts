@@ -15,7 +15,7 @@ import { futureInput, makeEvent, makeOrganizer, pay, registration } from "../sup
 const ORIGIN = "http://localhost:3000";
 const twoTeams = (second: { name: string | null; fullPaid: boolean }) => [{ name: null, fullPaid: false }, second];
 
-describe("equipos del evento", () => {
+describe("equipos del versus", () => {
   it("por defecto hay 2 equipos sin nombre", async () => {
     const { event } = await makeEvent();
     expect(await listEventTeams(event.id)).toEqual([

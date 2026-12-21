@@ -53,7 +53,7 @@ describe("planes", () => {
     expect(planStatus(await reload(o)).daysLeft).toBeGreaterThanOrEqual(57);
   });
 
-  it("un pase sirve para un evento y se devuelve si se elimina antes de jugarse", async () => {
+  it("un pase sirve para un versus y se devuelve si se elimina antes de jugarse", async () => {
     const o = await expired();
     await reviewPlanPayment((await pay(o, "EVENT", 600))!.id, { decision: "approve" });
     const event = await createEvent(o, futureInput());

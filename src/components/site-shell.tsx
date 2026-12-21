@@ -12,7 +12,7 @@ export function SiteHeader({ action }: { action?: ReactNode }) {
         <Logo />
         <nav aria-label="Principal" className="flex items-center gap-0.5 sm:gap-1">
           <Link href="/eventos" className={link}>
-            Eventos
+            Versus
           </Link>
           <Link href="/precios" className={`${link} hidden sm:block`}>
             Precios
@@ -41,7 +41,7 @@ export function SiteFooter() {
           <p className="mt-1">Pichangas y torneos pagados por Yape o Plin. Lima, Perú.</p>
         </div>
         <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold [&_a:hover]:text-primary">
-          <Link href="/eventos">Eventos</Link>
+          <Link href="/eventos">Versus</Link>
           <Link href="/precios">Precios</Link>
           <Link href="/ayuda">Ayuda</Link>
           <Link href="/terminos">Términos</Link>

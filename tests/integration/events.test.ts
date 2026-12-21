@@ -5,7 +5,7 @@ import { reviewPayment } from "@/server/registrations";
 import { toLimaParts } from "@/lib/format";
 import { futureInput, JPEG, makeEvent, makeOrganizer, pay, registration } from "../support/factories";
 
-describe("eventos", () => {
+describe("versus", () => {
   it("guarda Google Maps, campo, cancha y modalidad; al reutilizar copia la foto solo si es propia", async () => {
     const { organizer, event } = await makeEvent({ mapsUrl: "https://maps.app.goo.gl/x", fieldLabel: "2", courtLabel: "4", modality: "F7" });
     expect(event).toMatchObject({ maps_url: "https://maps.app.goo.gl/x", field_label: "2", court_label: "4", modality: "F7", photo_v: null });

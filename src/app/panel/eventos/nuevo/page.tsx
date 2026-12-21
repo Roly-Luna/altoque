@@ -51,11 +51,11 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader back={{ href: "/panel", label: "Eventos" }} title={reused ? "Reutilizar evento" : "Nuevo evento"} />
+      <PageHeader back={{ href: "/panel", label: "Versus" }} title={reused ? "Reutilizar versus" : "Nuevo versus"} />
       {reused && <Alert>Copiamos «{reused}» para la próxima semana. Revisa la fecha y listo.</Alert>}
       {!organizer.yape_phone && !organizer.plin_phone && (
         <Alert tone="warn">
-          Antes de crear eventos registra tu Yape o Plin en{" "}
+          Antes de crear versus registra tu Yape o Plin en{" "}
           <Link href="/panel/cobros" className="font-semibold underline">
             Cobros
           </Link>
