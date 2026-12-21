@@ -37,6 +37,15 @@ function appUrl(): string | undefined {
   return assigned && own.endsWith(".amplify.app") ? assigned : own;
 }
 
+function smtp(): Env["SMTP"] {
+  const host = read("SMTP_HOST");
+  const user = read("SMTP_USER");
+  const from = read("MAIL_FROM") ?? user;
+  if (!host || !from) return undefined;
+  const port = Number(read("SMTP_PORT") ?? 465);
+  return { host, port: Number.isInteger(port) && port > 0 ? port : 465, user, pass: read("SMTP_PASS"), from };
+}
+
 export interface Env {
   APP_URL?: string;
   AUTH_SECRET?: string;
@@ -50,6 +59,12 @@ export interface Env {
   ALLOW_DEV_LOGIN: boolean;
   TRIAL_DAYS: number;
   RECEIPT_RETENTION_DAYS: number;
+  /** Correo saliente (opcional). Sin SMTP_HOST los avisos por correo no se envían. */
+  SMTP?: { host: string; port: number; user?: string; pass?: string; from: string };
+  /** Solo local: los correos se entregan al emulador para verlos en /correos. */
+  MAIL_CAPTURE_URL?: string;
+  /** Token de decolecta.com para mostrar el nombre del DNI (opcional). */
+  DNI_API_TOKEN?: string;
 }
 
 export function env(): Env {
@@ -66,6 +81,9 @@ export function env(): Env {
     ALLOW_DEV_LOGIN: read("ALLOW_DEV_LOGIN") === "true",
     TRIAL_DAYS: days("TRIAL_DAYS", 30),
     RECEIPT_RETENTION_DAYS: days("RECEIPT_RETENTION_DAYS", 7),
+    SMTP: smtp(),
+    MAIL_CAPTURE_URL: read("MAIL_CAPTURE_URL"),
+    DNI_API_TOKEN: read("DNI_API_TOKEN"),
   };
 }
 
@@ -80,6 +98,12 @@ export function configIssues(): string[] {
     e.OWNER_EMAILS.length === 0 && "OWNER_EMAILS",
     !!read("APP_URL") && !originOf(read("APP_URL")) && "APP_URL",
   ].filter((v): v is string => !!v);
+}
+
+/** Funciones opcionales: se informan en /api/health sin marcar la configuración como incompleta. */
+export function optionalFeatures() {
+  const e = env();
+  return { email: e.SMTP ? "on" : e.MAIL_CAPTURE_URL ? "local" : "off", dniLookup: e.DNI_API_TOKEN ? "on" : "off" };
 }
 
 export function googleConfigured() {

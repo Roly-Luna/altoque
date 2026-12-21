@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ClipboardList, ImageIcon, Inbox, X } from "lucide-react";
+import { Check, ImageIcon, Inbox, Mail, MessageCircle, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { DOC_LABELS } from "@/lib/validators";
+import { approvedText, whatsappLink } from "@/lib/share-text";
 import { ReceiptDialog, RejectDialog } from "./review-dialogs";
 import { toast } from "./toast";
-import { Alert, Button, EmptyState, StatusBadge, cn } from "./ui";
+import { Alert, Button, EmptyState, StatusBadge, buttonClasses, cn } from "./ui";
 
 export interface RegistrationItem {
   id: string;
@@ -24,6 +25,8 @@ export interface RegistrationItem {
   status: "PENDING" | "APPROVED" | "REJECTED";
   reject_reason: string | null;
   has_receipt: boolean;
+  phone: string | null;
+  email: string | null;
   created_at: string;
 }
 
@@ -37,7 +40,17 @@ type Filter = (typeof FILTERS)[number]["key"];
 
 const time = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function RegistrationsList({ registrations, eventName }: { registrations: RegistrationItem[]; eventName: string }) {
+export function RegistrationsList({
+  registrations,
+  eventName,
+  when,
+  origin,
+}: {
+  registrations: RegistrationItem[];
+  eventName: string;
+  when: string;
+  origin: string;
+}) {
   const router = useRouter();
   const pending = registrations.filter((r) => r.status === "PENDING").length;
   const [filter, setFilter] = useState<Filter>(pending > 0 ? "PENDING" : "ALL");
@@ -45,7 +58,9 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
   const [rejecting, setRejecting] = useState<RegistrationItem | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  // Tras aprobar a alguien que dejó su WhatsApp, se ofrece avisarle (la fila sale del filtro «Por validar»).
+  const [notify, setNotify] = useState<RegistrationItem | null>(null);
+  const notifyLink = (r: RegistrationItem) => whatsappLink(approvedText({ name: r.payer_name, event: eventName, when, url: `${origin}/p/${r.code}` }), r.phone);
 
   const shown = filter === "ALL" ? registrations : registrations.filter((r) => r.status === filter);
 
@@ -57,6 +72,7 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
       setRejecting(null);
       setReceiptFor(null);
       toast(decision === "approve" ? `Pago de ${r.payer_name.split(" ")[0]} aprobado` : "Pago rechazado");
+      setNotify(decision === "approve" && r.phone ? r : null);
       router.refresh();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "No se pudo guardar.");
@@ -65,29 +81,10 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
     }
   }
 
-  async function copyNames() {
-    const players = registrations
-      .filter((r) => r.status !== "REJECTED")
-      .flatMap((r) => [{ name: r.payer_name, ok: r.status === "APPROVED" }, ...r.guest_names.map((g) => ({ name: `${g} (de ${r.payer_name.split(" ")[0]})`, ok: r.status === "APPROVED" }))]);
-    const text = `${eventName}\n${players.map((p, i) => `${i + 1}. ${p.name}${p.ok ? " ✅" : " ⏳"}`).join("\n")}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* sin portapapeles */
-    }
-  }
-
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-bold">Pagos</h2>
-        {registrations.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={copyNames}>
-            <ClipboardList className="size-4" aria-hidden /> {copied ? "Lista copiada" : "Copiar lista"}
-          </Button>
-        )}
       </div>
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1" role="tablist">
@@ -111,6 +108,19 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
       </div>
 
       {error && !receiptFor && !rejecting && <Alert tone="bad">{error}</Alert>}
+      {notify && (
+        <div className="surface flex flex-wrap items-center gap-3 border-primary/40 p-4">
+          <p className="min-w-0 flex-1 text-sm">
+            <strong>{notify.payer_name.split(" ")[0]}</strong> ya está en la lista. ¿Le avisas por WhatsApp?
+          </p>
+          <a href={notifyLink(notify)} target="_blank" rel="noreferrer" onClick={() => setNotify(null)} className={buttonClasses("primary", "sm")}>
+            <MessageCircle className="size-4" aria-hidden /> Avisar
+          </a>
+          <Button variant="ghost" size="sm" onClick={() => setNotify(null)}>
+            Ahora no
+          </Button>
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <EmptyState
@@ -151,7 +161,27 @@ export function RegistrationsList({ registrations, eventName }: { registrations:
                   </button>
                 )}
               </div>
+              {(r.phone || r.email) && (
+                <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-fg">
+                  {r.phone && <span>WhatsApp {r.phone}</span>}
+                  {r.email && (
+                    <span className="inline-flex items-center gap-1">
+                      <Mail className="size-3.5" aria-hidden /> Le avisamos por correo
+                    </span>
+                  )}
+                </p>
+              )}
               {r.status === "REJECTED" && r.reject_reason && <p className="mt-2 text-sm text-bad">Motivo: {r.reject_reason}</p>}
+              {r.status === "APPROVED" && r.phone && (
+                <a
+                  href={notifyLink(r)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClasses("outline", "sm", "mt-3 w-full")}
+                >
+                  <MessageCircle className="size-4" aria-hidden /> Avisar a {r.payer_name.split(" ")[0]} por WhatsApp
+                </a>
+              )}
               {r.status === "PENDING" && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button variant="outline" onClick={() => setRejecting(r)} disabled={busy === r.id}>

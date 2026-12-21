@@ -64,6 +64,8 @@ const CREDIT: Record<Pass, string> = { EVENT: "event_credits", TOURNAMENT: "tour
  * Devuelve true si usó un pase. Si la empresa aún no registró dónde recibir pagos, no bloquea a nadie.
  */
 export async function requirePass(client: Client, organizer: Organizer, pass: Pass): Promise<boolean> {
+  // Una cuenta por persona: sin DNI no se crean eventos ni torneos (la cuenta de la empresa no lo necesita).
+  if (!organizer.dni && !organizer.is_owner) throw new AppError("FORBIDDEN", "Registra tu DNI en tu cuenta para crear eventos y torneos.");
   if (planStatus(organizer).unlimited) return false;
   const used = await client.query(`UPDATE organizers SET ${CREDIT[pass]} = ${CREDIT[pass]} - 1 WHERE id = $1 AND ${CREDIT[pass]} > 0`, [organizer.id]);
   if (used.rowCount) return true;
@@ -169,6 +171,8 @@ export interface AdminOrganizer {
   id: string;
   name: string;
   email: string;
+  dni: string | null;
+  dni_name: string | null;
   created_at: Date;
   trial_ends_at: Date;
   paid_until: Date | null;
@@ -180,11 +184,11 @@ export interface AdminOrganizer {
 
 export async function listOrganizers(search = "") {
   return query<AdminOrganizer>(
-    `SELECT o.id, o.name, o.email, o.created_at, o.trial_ends_at, o.paid_until, o.event_credits, o.tournament_credits,
+    `SELECT o.id, o.name, o.email, o.dni, o.dni_name, o.created_at, o.trial_ends_at, o.paid_until, o.event_credits, o.tournament_credits,
             (SELECT count(*)::int FROM events e WHERE e.organizer_id = o.id) AS events,
             (SELECT count(*)::int FROM tournaments t WHERE t.organizer_id = o.id) AS tournaments
        FROM organizers o
-      WHERE $1 = '' OR strpos(lower(o.name || ' ' || o.email), lower($1)) > 0
+      WHERE $1 = '' OR strpos(lower(o.name || ' ' || o.email || ' ' || COALESCE(o.dni, '') || ' ' || COALESCE(o.dni_name, '')), lower($1)) > 0
       ORDER BY o.created_at DESC LIMIT 200`,
     [search.trim().slice(0, 60)],
   );
