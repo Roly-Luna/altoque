@@ -5,7 +5,8 @@ import { testOutbox } from "@/server/mail";
 import { notifyPaymentReviewed, notifyPaymentSubmitted, notifyPlanPayment } from "@/server/notify";
 import { submitPlanPayment, updateSettings } from "@/server/plans";
 import { listRegistrations, reviewPayment } from "@/server/registrations";
-import { futureInput, JPEG, makeEvent, makeOrganizer, pay, registration } from "../support/factories";
+import { futureInput, JPEG, makeEvent, makeOrganizer, pay, payment, registration } from "../support/factories";
+import { submitPayment } from "@/server/registrations";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -48,6 +49,21 @@ describe("pagos repetidos", () => {
     const { event } = await makeEvent();
     const { code } = await pay(event.slug);
     expect(await registration(code)).toMatchObject({ doc_type: null, doc_number: null });
+  });
+});
+
+describe("fecha del pago según la captura", () => {
+  it("se guarda y marca las capturas de antes de crear el evento", async () => {
+    const { organizer, event } = await makeEvent({ capacity: 10 });
+    await submitPayment(event.slug, payment({ fullName: "Hoy" }), JPEG, new Date());
+    await submitPayment(event.slug, payment({ fullName: "Vieja" }), JPEG, new Date(Date.now() - 10 * 86_400_000));
+    await pay(event.slug, { fullName: "Sin fecha" });
+    const rows = await listRegistrations(organizer.id, event.id);
+    const by = (n: string) => rows.find((r) => r.payer_name === n)!;
+    expect(by("Hoy")).toMatchObject({ old_receipt: false });
+    expect(by("Hoy").paid_at).toBeInstanceOf(Date);
+    expect(by("Vieja")).toMatchObject({ old_receipt: true });
+    expect(by("Sin fecha")).toMatchObject({ paid_at: null, old_receipt: false });
   });
 });
 
