@@ -88,7 +88,7 @@ export function announcementText(e: AnnouncementInput): string {
   const lines = [
     `⚽ *${e.name}*`,
     "",
-    `📅 ${longDay(e.startsAt)}`,
+    `🗓️ ${longDay(e.startsAt)}`,
     `🕖 ${friendlyHours(e.startsAt, e.endsAt)}`,
     `📍 ${e.place}`,
     e.mapsUrl ? `🗺️ ${e.mapsUrl}` : null,
@@ -98,7 +98,7 @@ export function announcementText(e: AnnouncementInput): string {
     notes ? `ℹ️ ${notes}` : null,
     e.free > 0 ? `🔥 ${e.free === 1 ? "Queda 1 cupo" : `Quedan ${e.free} cupos`}` : "⛔ Cupos llenos",
     "",
-    "Separa tu cupo y paga aquí 👇",
+    "👉 *Separa tu cupo aquí:* pagas desde tu celular y subes la captura 👇",
     e.url,
   ];
   return lines.filter((l): l is string => typeof l === "string").join("\n");

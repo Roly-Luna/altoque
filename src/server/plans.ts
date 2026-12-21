@@ -110,7 +110,7 @@ export async function requirePass(client: Client, organizer: Organizer, pass: Pa
   if (!canCharge(rows[0]!)) return false;
   throw new AppError(
     "PLAN_REQUIRED",
-    `Tu prueba gratis terminó. Elige el plan mensual o un pase por ${pass === "EVENT" ? "evento" : "torneo"} en «Mi plan» para seguir creando.`,
+    `Tu prueba gratis terminó. Elige el plan mensual o un pase por ${pass === "EVENT" ? "versus" : "torneo"} en «Mi plan» para seguir creando.`,
   );
 }
 

@@ -68,7 +68,7 @@ export function OrganizerActions({ id, name }: { id: string; name: string }) {
                 <Gift className="size-4" aria-hidden /> Regalar pases
               </p>
               <div className="grid grid-cols-2 gap-2">
-                <Field label="Eventos" htmlFor="events">
+                <Field label="Versus" htmlFor="events">
                   <Input id="events" inputMode="numeric" value={events} onChange={(e) => setEvents(e.target.value.replace(/\D/g, ""))} />
                 </Field>
                 <Field label="Torneos" htmlFor="tournaments">

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const event = await getPublicEvent((await params).slug);
-  if (!event) return { title: "Evento no encontrado" };
+  if (!event) return { title: "Versus no encontrado" };
   return {
     title: event.name,
     description: `${formatDay(event.starts_at)} · ${event.venue} · ${formatMoney(event.price_cents)} por persona`,
@@ -115,9 +115,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
         <section aria-label="Pagar mi cupo" className="min-w-0 space-y-6">
           {event.status === "CANCELED" ? (
-            <Alert tone="bad">Este evento fue cancelado.</Alert>
+            <Alert tone="bad">Este versus fue cancelado.</Alert>
           ) : !receiving ? (
-            <Alert>Este evento ya no recibe pagos.</Alert>
+            <Alert>Este versus ya no recibe pagos.</Alert>
           ) : open <= 0 ? (
             <Alert>Este partido ya tiene sus equipos completos.</Alert>
           ) : free === 0 ? (

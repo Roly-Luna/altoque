@@ -4,7 +4,7 @@ import { getPaymentByCode, listRegistrations, purgeOldReceipts, reviewPayment } 
 import { query } from "@/server/db";
 import { futureInput, makeEvent, makeOrganizer, pay, registration } from "../support/factories";
 
-describe("crear eventos", () => {
+describe("crear versus", () => {
   it("exige un número de Yape o Plin registrado", async () => {
     const organizer = await makeOrganizer({ yape: null });
     await expect(createEvent(organizer, futureInput())).rejects.toMatchObject({ code: "INVALID_STATE" });
@@ -51,7 +51,7 @@ describe("pagos sin cuenta", () => {
     expect((await getPublicEvent(event.slug))!.taken).toBe(0);
   });
 
-  it("no hay reservas: un evento cerrado no recibe pagos", async () => {
+  it("no hay reservas: un versus cerrado no recibe pagos", async () => {
     const { organizer, event } = await makeEvent();
     await changeEventStatus(organizer, event.id, { action: "close" });
     await expect(pay(event.slug)).rejects.toMatchObject({ code: "INVALID_STATE" });

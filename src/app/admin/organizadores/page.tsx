@@ -32,7 +32,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
               owner: "",
               month: `Mensual hasta ${plan.until && formatShortDay(plan.until)}`,
               trial: `Gratis, ${plan.daysLeft} ${plan.daysLeft === 1 ? "día" : "días"}`,
-              passes: `${o.event_credits} evento(s), ${o.tournament_credits} torneo(s)`,
+              passes: `${o.event_credits} versus, ${o.tournament_credits} torneo(s)`,
               none: "Sin plan",
             }[plan.kind];
             return (
@@ -42,7 +42,7 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                   <p className="truncate text-sm text-muted-fg">{o.email}</p>
                 </div>
                 <p className="text-sm text-muted-fg">
-                  {o.events} eventos · {o.tournaments} torneos · desde {formatShortDay(o.created_at)}
+                  {o.events} versus · {o.tournaments} torneos · desde {formatShortDay(o.created_at)}
                 </p>
                 <span
                   className={cn(

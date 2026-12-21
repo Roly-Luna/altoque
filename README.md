@@ -2,20 +2,20 @@
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
-- **Organizadores** entran con Google o con correo y contraseña (una cuenta por correo), crean o **reutilizan** eventos y torneos, validan los pagos y ven sus finanzas.
-- **Jugadores** no crean cuenta: encuentran el evento en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
+- **Organizadores** entran con Google o con correo y contraseña (una cuenta por correo), crean o **reutilizan** versus y torneos, validan los pagos y ven sus finanzas.
+- **Jugadores** no crean cuenta: encuentran el versus en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
 - **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
-- **Primer mes gratis** (`TRIAL_DAYS`). Después, plan mensual o pase por evento o torneo, pagado por Yape o Plin a la empresa.
+- **Primer mes gratis** (`TRIAL_DAYS`). Después, plan mensual o pase por versus o torneo, pagado por Yape o Plin a la empresa.
 
 ## Funciones
 
 | Dónde | Qué hace |
 |---|---|
-| `/eventos` | Explorador público: búsqueda y filtros por distrito, fecha y precio. Lista todos los eventos abiertos. |
-| `/e/<slug>` | Página del evento: campo y cancha, Google Maps, foto de la cancha y pago. |
+| `/eventos` | Explorador público: búsqueda y filtros por distrito, fecha y precio. Lista todos los versus abiertos. |
+| `/e/<slug>` | Página del versus: campo y cancha, Google Maps, foto de la cancha y pago. |
 | `/p/<código>` | Estado del pago para el jugador y la lista de quiénes van. |
 | `/t/<slug>` | Torneo público: marcador en vivo, tabla de posiciones y partidos. |
-| `/panel` | Eventos: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
+| `/panel` | Versus: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
 | `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
@@ -36,7 +36,7 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 **Avisos.** Llegan correos a quien organiza por cada pago («nuevo pago por validar»), al jugador si dejó su correo («recibimos tu pago» y luego «ya estás en la lista» o el motivo del rechazo) y a la empresa por cada pago de plan. La página `/p/<código>` se actualiza sola mientras el pago está por validar.
 
-**Compartir.** El anuncio es corto (📅 día, 🕖 hora, 📍 lugar, 🗺️ Maps, 💰 precio, 🆚 equipos, 🔥 cupos, link) y **no lleva el Yape ni el Plin**: todos pagan desde el link. La «Lista de jugadores» sale al estilo de los grupos: numera a quienes pagaron ✅, a quienes faltan ⏳, los arqueros 🧤, los cupos libres y, al final, el rival que pagó completo (🆚). Se manda por WhatsApp o se copia.
+**Compartir.** El anuncio es corto (🗓️ día, 🕖 hora, 📍 lugar, 🗺️ Maps, 💰 precio, 🆚 equipos, 🔥 cupos, link) y **no lleva el Yape ni el Plin**: todos pagan desde el link. La «Lista de jugadores» sale al estilo de los grupos: numera a quienes pagaron ✅, a quienes faltan ⏳, los arqueros 🧤, los cupos libres y, al final, el rival que pagó completo (🆚). Se manda por WhatsApp o se copia.
 
 **Equipos y arqueros.** Un evento tiene de 2 a 8 equipos (2 por defecto), con nombre opcional. Si un equipo ya pagó completo por fuera, se marca y sus cupos (cupos ÷ equipos) quedan reservados: por el link solo se inscriben los demás. El jugador marca 🧤 si va al arco (él o sus invitados) y quien organiza lo cambia con un toque. «Sortear equipos» reparte la lista en los equipos libres, un arquero por equipo.
 
@@ -56,21 +56,21 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 | Plan | Precio inicial | Incluye |
 |---|---|---|
-| Mensual | S/ 29 | Eventos y torneos ilimitados por un mes |
-| Pase por evento | S/ 6 | Crear 1 evento, no vence |
+| Mensual | S/ 29 | Versus y torneos ilimitados por un mes |
+| Pase por versus | S/ 6 | Crear 1 versus, no vence |
 | Pase por torneo | S/ 19 | Crear 1 torneo, no vence |
 
 1. Define `OWNER_EMAILS` con el correo de la empresa. Quien entre con ese correo ya confirmado ve `/admin`.
 2. En `/admin/ajustes` registra el Yape o Plin de la empresa y, si quieres, cambia los precios. **Mientras no haya un número registrado, no se cobra a nadie.**
 3. El organizador paga, sube su captura en `/panel/plan` y el pago aparece en `/admin`. Al aprobarlo, el plan se activa.
 
-Sin plan solo se bloquea **crear**: los eventos ya publicados siguen cobrando. Pagar antes del vencimiento suma días, no los pierde. Si se elimina un evento antes de jugarse, su pase se devuelve. No hay cobro automático ni verificación bancaria: la empresa confirma cada pago en su app.
+Sin plan solo se bloquea **crear**: los versus ya publicados siguen cobrando. Pagar antes del vencimiento suma días, no los pierde. Si se elimina un versus antes de jugarse, su pase se devuelve. No hay cobro automático ni verificación bancaria: la empresa confirma cada pago en su app.
 
 Stack: Next.js 16 (React 19, TypeScript) en la raíz y PostgreSQL 17, desplegado en **AWS Amplify** (Node.js 24). No hay Python ni servidor aparte: la API son las rutas `src/app/api/**`.
 
 ```
 src/app/         páginas y API (Next.js App Router)
-src/server/      lógica de servidor: BD, sesión, Google, eventos, pagos (nunca se importa en el navegador)
+src/server/      lógica de servidor: BD, sesión, Google, versus, pagos (nunca se importa en el navegador)
 src/components/  UI
 src/lib/         código compartido: validaciones, formato, lectura de capturas
 migrations/      SQL que Amplify aplica en cada deploy
@@ -133,7 +133,7 @@ Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → me
 | Hay que volver atrás | *Instant rollback* recupera la web, pero no deshace los cambios de la base de datos. |
 | La base no responde tras días sin uso | En el plan Basic se pausa a los 7 días de inactividad. Reactívala con `aws amplifygen3 backend resume`. |
 
-Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_accounts`) debe registrarse otra vez con el mismo correo y confirmarlo: conserva sus eventos.
+Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_accounts`) debe registrarse otra vez con el mismo correo y confirmarlo: conserva sus versus.
 
 ### Configurar Amplify (una sola vez)
 
@@ -181,7 +181,7 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
 Para no salir del plan gratuito:
 
 - Hay solo 9 tablas propias (`event_finance_archive` viene de una versión anterior y no se usa). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
-- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del evento (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
+- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del versus (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
 - No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
 - Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
 - El QR, las fotos y los logos se sirven con caché de CDN.

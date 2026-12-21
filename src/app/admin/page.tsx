@@ -30,7 +30,7 @@ export default async function AdminHome() {
       </section>
       <section aria-label="Uso de la app" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={UserPlus} label="Cuentas nuevas (7 días)" value={summary.new_week} />
-        <Stat icon={CalendarDays} label="Eventos este mes" value={summary.events_month} tone="sky" />
+        <Stat icon={CalendarDays} label="Versus este mes" value={summary.events_month} tone="sky" />
         <Stat icon={Trophy} label="Torneos este mes" value={summary.tournaments_month} tone="violet" />
         <Stat icon={Users} label="Jugadores pagados este mes" value={summary.players_month} />
       </section>

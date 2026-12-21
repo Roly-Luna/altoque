@@ -1,4 +1,5 @@
-import { CalendarPlus, Check, CheckCircle2, ChartColumn, Link2, ListChecks, Mail, MapPin, Radio, Repeat2, ScanText, ShieldCheck, Shuffle, UserPlus, Users, Wallet } from "lucide-react";
+import { Rich } from "@/components/rich";
+import { CalendarPlus, Check, CheckCircle2, ChartColumn, Link2, ListChecks, Mail, MapPin, Radio, Repeat2, ScanText, ShieldCheck, Shuffle, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
 import { ButtonLink, IconTile } from "@/components/ui";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 
@@ -6,25 +7,26 @@ import { SiteFooter, SiteHeader } from "@/components/site-shell";
 export const dynamic = "force-static";
 
 const STEPS = [
-  { icon: CalendarPlus, tone: "green", title: "Crea tu partido", text: "Cancha, hora, precio, cupos y equipos. Si hay dron o fotos, lo marcas." },
-  { icon: Link2, tone: "sky", title: "Comparte el link", text: "Te damos el mensaje listo para el grupo de WhatsApp. Nadie crea cuenta." },
-  { icon: Wallet, tone: "violet", title: "Te pagan por Yape o Plin", text: "Directo a tu número. Suben su captura y se lee sola: monto y operación." },
-  { icon: ShieldCheck, tone: "sun", title: "Confirmas y listo", text: "Revisas que te llegó y apruebas. La lista con arqueros se arma sola." },
+  { icon: CalendarPlus, tone: "green", title: "Crea tu partido", text: "Pones **cancha, hora, precio y cupos**. Si hay dron o fotos, lo marcas." },
+  { icon: Link2, tone: "sky", title: "Comparte el link", text: "Te damos el **mensaje listo para WhatsApp**. Nadie tiene que crear cuenta." },
+  { icon: Wallet, tone: "violet", title: "Te pagan por Yape o Plin", text: "Cada uno paga **desde su celular, directo a tu número**, y sube su captura aquí." },
+  { icon: ShieldCheck, tone: "sun", title: "Confirmas y listo", text: "Ves que te llegó y tocas **Aprobar**. La **lista se arma sola**." },
 ] as const;
 
 const EXTRAS = [
-  { icon: ListChecks, tone: "green", title: "La lista se arma sola", text: "Quién pagó ✅, quién falta ⏳ y quién va al arco 🧤. La mandas al grupo con un toque." },
-  { icon: UserPlus, tone: "sky", title: "¿Te pagaron en efectivo?", text: "Agregas al jugador a mano y entra a la lista como pagado." },
-  { icon: Shuffle, tone: "violet", title: "Equipos con nombre o sorteados", text: "Pon 2, 3 o más equipos. Si un equipo ya pagó completo, reservas sus cupos." },
-  { icon: Radio, tone: "bad", title: "Torneos con marcador en vivo", text: "Anotas cada gol desde tu celular y todos lo ven al instante, con la tabla." },
-  { icon: Repeat2, tone: "green", title: "Repite sin volver a escribir", text: "Copia el partido de la semana pasada con su cancha, precio y equipos." },
-  { icon: ChartColumn, tone: "sky", title: "Cuánto ganaste, sin Excel", text: "Lo cobrado por día, semana o mes, separado por Yape, Plin y efectivo." },
+  { icon: ListChecks, tone: "green", title: "La lista se arma sola", text: "Quién **pagó ✅**, quién **falta ⏳** y quién va al **arco 🧤**. La mandas al grupo con un toque." },
+  { icon: UserPlus, tone: "sky", title: "¿Te pagaron en efectivo?", text: "Lo **agregas a mano** y entra a la lista como pagado." },
+  { icon: Shuffle, tone: "violet", title: "Equipos con nombre o sorteados", text: "Pon **2, 3 o más equipos**. Si un equipo **ya pagó completo**, reservas sus cupos." },
+  { icon: Radio, tone: "bad", title: "Torneos con marcador en vivo", text: "Anotas cada gol desde tu celular y **todos lo ven al instante**." },
+  { icon: Repeat2, tone: "green", title: "Repite sin volver a escribir", text: "**Copia el partido** de la semana pasada con un toque." },
+  { icon: ChartColumn, tone: "sky", title: "Cuánto ganaste, sin Excel", text: "Lo cobrado por **día, semana o mes**, por Yape, Plin y efectivo." },
 ] as const;
 
 const PLAYERS = [
-  { icon: Users, title: "Sin crear cuenta", text: "Entras al link, pones tu nombre y pagas." },
-  { icon: Mail, title: "Te avisamos por correo", text: "Cuando confirman tu pago, con la lista de quiénes van." },
-  { icon: ListChecks, title: "Ves quiénes van", text: "La lista del partido, con arqueros y rivales." },
+  { icon: Users, title: "Sin crear cuenta", text: "Entras al link que te mandaron y pones **tu nombre**." },
+  { icon: Smartphone, title: "Pagas con tu Yape o Plin", text: "Desde **tu celular**, como siempre. **Aquí solo subes la captura.**" },
+  { icon: Mail, title: "Te avisamos por correo", text: "Cuando **confirman tu pago**, con la lista de quiénes van." },
+  { icon: ListChecks, title: "Ves quiénes van", text: "La **lista del partido**, con arqueros y rivales." },
 ] as const;
 
 export default function HomePage() {
@@ -43,7 +45,7 @@ export default function HomePage() {
                 Publica el partido, comparte un link y recibe los pagos en tu Yape o Plin. Se acabó perseguir al que no pagó.
               </p>
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-                <ButtonLink href="/ingresar?crear=1" variant="lime" size="lg" className="w-full sm:w-auto">
+                <ButtonLink href="/ingresar?crear=1" variant="lime" size="lg" className="shine w-full sm:w-auto">
                   Organizar gratis
                 </ButtonLink>
                 <ButtonLink href="/eventos" size="lg" variant="ghost" className="w-full border border-white/45 text-white hover:bg-white/15 sm:w-auto">
@@ -61,18 +63,22 @@ export default function HomePage() {
             <h2 id="como" className="text-3xl font-extrabold sm:text-4xl">
               Así funciona
             </h2>
-            <p className="mt-2 text-lg text-muted-fg">Cuatro pasos y te olvidas de perseguir pagos.</p>
+            <p className="mt-2 text-lg text-muted-fg">
+              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque **no cobra ni toca la plata** de nadie." />
+            </p>
             <ol className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
-                <li key={step.title} className="surface surface-link p-6">
+                <li key={step.title} className="reveal surface surface-link p-6">
                   <div className="flex items-center justify-between">
                     <IconTile icon={step.icon} tone={step.tone} />
-                    <span className="font-display text-4xl font-extrabold text-border-strong" aria-hidden>
+                    <span className="font-display text-4xl font-extrabold text-primary/30" aria-hidden>
                       {i + 1}
                     </span>
                   </div>
                   <h3 className="mt-4 text-lg font-bold">{step.title}</h3>
-                  <p className="mt-1 text-muted-fg">{step.text}</p>
+                  <p className="mt-1 text-muted-fg">
+                    <Rich text={step.text} />
+                  </p>
                 </li>
               ))}
             </ol>
@@ -92,11 +98,13 @@ export default function HomePage() {
             </div>
             <ul className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {EXTRAS.map((e) => (
-                <li key={e.title} className="surface surface-link flex items-start gap-4 p-5">
+                <li key={e.title} className="reveal surface surface-link flex items-start gap-4 p-5">
                   <IconTile icon={e.icon} tone={e.tone} className="size-12" />
                   <div>
                     <h3 className="text-lg font-bold">{e.title}</h3>
-                    <p className="mt-0.5 text-muted-fg">{e.text}</p>
+                    <p className="mt-0.5 text-muted-fg">
+                      <Rich text={e.text} />
+                    </p>
                   </div>
                 </li>
               ))}
@@ -114,12 +122,14 @@ export default function HomePage() {
                   Buscar un partido
                 </ButtonLink>
               </div>
-              <ul className="grid gap-3 sm:grid-cols-3">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {PLAYERS.map((p) => (
-                  <li key={p.title} className="rounded-2xl bg-white/10 p-5 backdrop-blur">
+                  <li key={p.title} className="reveal rounded-2xl bg-white/10 p-5 backdrop-blur transition hover:-translate-y-1 hover:bg-white/15">
                     <p.icon className="size-6 text-lime" aria-hidden />
                     <h3 className="mt-3 text-lg font-bold">{p.title}</h3>
-                    <p className="mt-0.5 text-white/85">{p.text}</p>
+                    <p className="mt-0.5 text-white/85">
+                      <Rich text={p.text} strong="font-bold text-white" />
+                    </p>
                   </li>
                 ))}
               </ul>

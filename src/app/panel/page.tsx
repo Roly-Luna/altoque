@@ -1,3 +1,4 @@
+import { Rich } from "@/components/rich";
 import Link from "next/link";
 import { Banknote, CalendarPlus, Check, ChevronDown, ChevronRight, Hourglass, Lightbulb, Plus, Repeat2, Users } from "lucide-react";
 import { requireOrganizer, type Organizer } from "@/server/session";
@@ -19,7 +20,7 @@ export default async function PanelHome() {
     <div className="space-y-8">
       <PageHeader title={`Hola, ${organizer.name.split(" ")[0]}`} text={pending.length > 0 ? "Tienes pagos esperando tu revisión." : upcoming.length > 0 ? "Todo al día. Así van tus próximos partidos." : undefined}>
         <ButtonLink href="/panel/eventos/nuevo">
-          <Plus className="size-5" aria-hidden /> Nuevo evento
+          <Plus className="size-5" aria-hidden /> Nuevo versus
         </ButtonLink>
       </PageHeader>
 
@@ -75,11 +76,11 @@ export default async function PanelHome() {
 }
 
 const GUIDE = [
-  ["⚽", "Crea el partido", "En «Nuevo evento» pones cancha, hora, precio, cupos y equipos. Si un equipo ya te pagó todo, márcalo como «ya pagó completo»."],
-  ["📲", "Comparte el link", "En el evento toca «WhatsApp»: el mensaje sale listo, sin tu número de Yape. Todos pagan desde el link."],
-  ["✅", "Aprueba los pagos", "Te llega un correo con cada pago. Revisa en tu Yape o Plin que llegó y toca «Aprobar». Al jugador le llega la lista."],
-  ["🧤", "Arma la lista", "Toca 🧤 para marcar al arquero. «Agregar jugador» es para quien te pagó en efectivo. «Sortear equipos» los reparte parejo."],
-  ["🏆", "Torneos en vivo", "En un torneo pulsa «Empezar en vivo» y anota cada gol con «+ Gol». Todos ven el marcador y la tabla al instante."],
+  ["⚽", "Crea el partido", "Toca **«Nuevo versus»** y pon **cancha, hora, precio y cupos**. Si un equipo ya te pagó todo, márcalo como **«ya pagó completo»**."],
+  ["📲", "Comparte el link", "Dentro del versus toca **«WhatsApp»**: el mensaje sale listo. **Cada jugador paga con su Yape o Plin** y sube su captura."],
+  ["✅", "Aprueba los pagos", "Te llega un correo por cada pago. **Mira en tu Yape o Plin que llegó** y toca **«Aprobar»**."],
+  ["🧤", "Arma la lista", "Toca **🧤** para el arquero. **«Agregar jugador»** es para quien te pagó en efectivo. **«Sortear equipos»** los reparte parejo."],
+  ["🏆", "Torneos en vivo", "Pulsa **«Empezar en vivo»** y anota cada gol con **«+ Gol»**. Todos ven el marcador al instante."],
 ] as const;
 
 /** Guía rápida de cómo usar la app: abierta al empezar, plegada después. */
@@ -93,14 +94,16 @@ function QuickGuide({ open }: { open: boolean }) {
       </summary>
       <ol className="grid gap-3 border-t p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
         {GUIDE.map(([emoji, title, text], i) => (
-          <li key={title} className="rounded-2xl bg-muted p-4">
+          <li key={title} className="animate-rise rounded-2xl bg-muted p-4 transition hover:-translate-y-0.5 hover:bg-primary-soft" style={{ animationDelay: `${i * 70}ms` }}>
             <p className="flex items-center gap-2 font-bold">
-              <span className="text-xl" aria-hidden>
+              <span className="text-2xl" aria-hidden>
                 {emoji}
               </span>
               {i + 1}. {title}
             </p>
-            <p className="mt-1 text-sm text-muted-fg">{text}</p>
+            <p className="mt-1 text-sm text-muted-fg">
+              <Rich text={text} />
+            </p>
           </li>
         ))}
       </ol>
