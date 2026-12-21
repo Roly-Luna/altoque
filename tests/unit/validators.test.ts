@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { checkoutSchema, eventSchema, googleMapsUrl, profileSchema, reviewSchema } from "@/lib/validators";
 
-const base = { fullName: "Carlos Ramírez", docType: "DNI", docNumber: "71234567", spots: 1, guests: [], method: "YAPE", operationNumber: "01234567", receiptAmountCents: 1500, acceptTerms: true };
+const base = { fullName: "Carlos Ramírez", spots: 1, guests: [], method: "YAPE", operationNumber: "01234567", receiptAmountCents: 1500, acceptTerms: true };
 
 describe("checkoutSchema", () => {
   it("acepta un pago válido", () => {
     expect(checkoutSchema.safeParse(base).success).toBe(true);
   });
-  it("valida el documento según su tipo", () => {
-    expect(checkoutSchema.safeParse({ ...base, docNumber: "1234" }).success).toBe(false);
-    expect(checkoutSchema.safeParse({ ...base, docType: "CE", docNumber: "001234567" }).success).toBe(true);
-    expect(checkoutSchema.safeParse({ ...base, docType: "PASAPORTE", docNumber: "ab12345" }).success).toBe(true);
+  it("el correo es opcional y el número de operación se limpia", () => {
+    expect(checkoutSchema.parse({ ...base, email: "" }).email).toBeNull();
+    expect(checkoutSchema.safeParse({ ...base, email: "malo" }).success).toBe(false);
+    expect(checkoutSchema.parse({ ...base, operationNumber: "784.444.048-0173" }).operationNumber).toBe("7844440480173");
   });
   it("exige aceptar términos y un número de operación", () => {
     expect(checkoutSchema.safeParse({ ...base, acceptTerms: false }).success).toBe(false);

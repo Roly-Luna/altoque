@@ -68,8 +68,6 @@ export interface Organizer {
   paid_until: Date | null;
   event_credits: number;
   tournament_credits: number;
-  /** DNI de la titular: obligatorio para crear eventos (una cuenta por persona). */
-  dni: string | null;
   /** Cuenta de la empresa (OWNER_EMAILS): administra suscripciones en /admin. */
   is_owner: boolean;
 }
@@ -80,7 +78,7 @@ export async function readSession(token: string | undefined): Promise<Organizer 
   if (!payload || typeof payload.o !== "string" || payload.e < Date.now()) return null;
   const row = await queryOne<Omit<Organizer, "is_owner">>(
     `SELECT id, email, name, holder_name, yape_phone, plin_phone, octet_length(qr_image) AS qr_v, trial_ends_at,
-            paid_until, event_credits, tournament_credits, dni
+            paid_until, event_credits, tournament_credits
        FROM organizers WHERE id = $1 AND session_version = $2`,
     [payload.o, payload.v],
   );

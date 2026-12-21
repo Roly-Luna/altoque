@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountCandidates, extractAmountCents, extractOperationNumber, repairSmallSign, resolveAmount } from "@/lib/receipt-parse";
+import { amountCandidates, extractAmountCents, extractOperationNumber, operationKey, repairSmallSign, resolveAmount } from "@/lib/receipt-parse";
 
 describe("extractOperationNumber", () => {
   it("lee el número de una captura de Yape", () => {
@@ -10,6 +10,27 @@ describe("extractOperationNumber", () => {
   });
   it("corrige letras que el OCR confunde con dígitos", () => {
     expect(extractOperationNumber("Nro. de operacion\nO12345B7")).toBe("01234587");
+  });
+  // Texto real del OCR de capturas de bancos (Plin por Interbank, BBVA, Scotiabank y otro banco).
+  it("Plin por Interbank: la etiqueta gris no se lee, queda el número solo", () => {
+    expect(extractOperationNumber("Interdank\nPlineo exitoso\ns/17\n20 Dic 2026 - 12:32 PM\nKAROL TOLEDO\n920 757 062 - Plin\n03378963")).toBe("03378963");
+  });
+  it("BBVA: código con letras y número de cuenta largo", () => {
+    const text = "Importe enviado\nS/ 17.00\nComisión S/ 0.00\nNúmero de operación F8E2E61CB89D\nTipo de operación Envío a contactos\nCuenta de origen Cuenta sueldo\n001100570002373533\n83";
+    expect(extractOperationNumber(text)).toBe("F8E2E61CB89D");
+    expect(extractOperationNumber(text.replace(" F8E2E61CB89D", "\nF8E2E61CB89D"))).toBe("F8E2E61CB89D");
+  });
+  it("Scotiabank: número con puntos y etiqueta en dos líneas", () => {
+    expect(extractOperationNumber("Comisión\nGratis\nNúmero de\n784.444.048.0173\noperación\nEnviamos el detalle de la operación a")).toBe("7844440480173");
+    expect(extractOperationNumber("Número de\noperación\n—\npin\n5/ 34.00\nXXX xXx 062\n784.444.048.0173\nEnviamos el detalle de la operación a:")).toBe("7844440480173");
+  });
+  it("sin etiqueta no adivina entre celulares, fechas o varios números", () => {
+    expect(extractOperationNumber("Plineo exitoso\n987654321\n20/12/2026")).toBeNull();
+    expect(extractOperationNumber("Pago\n12345678\n87654321")).toBeNull();
+  });
+  it("compara números sin ceros a la izquierda ni separadores", () => {
+    expect(operationKey("03378963")).toBe(operationKey("3378963"));
+    expect(operationKey("784.444-048 0173")).toBe("7844440480173");
   });
   it("devuelve null si no hay número de operación", () => {
     expect(extractOperationNumber("Hola mundo\nS/ 30")).toBeNull();

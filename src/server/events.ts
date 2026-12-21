@@ -27,6 +27,8 @@ export interface EventRow {
   price_cents: number;
   capacity: number;
   notes: string | null;
+  has_drone: boolean;
+  has_photos: boolean;
   status: "OPEN" | "CLOSED" | "CANCELED";
   created_at: Date;
 }
@@ -40,7 +42,7 @@ export interface EventWithStats extends EventRow {
 // Nunca "e.*": la foto (bytea) solo se lee en su propia ruta.
 const COLUMNS = `e.id, e.organizer_id, e.slug, e.name, e.venue, e.address, e.district, e.maps_url, e.field_label,
   e.court_label, e.modality, octet_length(e.photo) AS photo_v, e.starts_at, e.ends_at, e.price_cents, e.capacity,
-  e.notes, e.status, e.created_at`;
+  e.notes, e.has_drone, e.has_photos, e.status, e.created_at`;
 
 const STATS = `
   COALESCE(SUM(r.spots) FILTER (WHERE r.status IN ('PENDING','APPROVED')), 0)::int AS taken,
@@ -65,8 +67,8 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
     const usedCredit = await requirePass(client, organizer, "EVENT");
     const { rows } = await client.query<EventRow>(
     `INSERT INTO events AS e (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes,
-                              maps_url, field_label, court_label, modality, used_credit, photo, photo_mime)
-     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$17, src.photo, src.photo_mime
+                              maps_url, field_label, court_label, modality, used_credit, has_drone, has_photos, photo, photo_mime)
+     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$17,$18,$19, src.photo, src.photo_mime
        FROM (SELECT 1) one LEFT JOIN events src ON src.id = $16::uuid AND src.organizer_id = $1
      RETURNING ${COLUMNS}`,
     [
@@ -87,6 +89,8 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
       data.modality,
       source,
       usedCredit,
+      data.hasDrone,
+      data.hasPhotos,
     ],
     );
     return rows[0]!;
@@ -116,11 +120,12 @@ export async function updateEvent(organizer: Organizer, eventId: string, input: 
     }
     const updated = await client.query<EventRow>(
       `UPDATE events AS e SET name=$2, venue=$3, address=$4, district=$5, starts_at=$6, ends_at=$7, price_cents=$8, capacity=$9,
-              notes=$10, maps_url=$11, field_label=$12, court_label=$13, modality=$14
+              notes=$10, maps_url=$11, field_label=$12, court_label=$13, modality=$14,
+              has_drone=$15, has_photos=$16
         WHERE e.id = $1 RETURNING ${COLUMNS}`,
       [
         eventId, data.name, data.venue, data.address, data.district, startsAt, endsAt, priceCents, data.capacity, data.notes,
-        data.mapsUrl, data.fieldLabel, data.courtLabel, data.modality,
+        data.mapsUrl, data.fieldLabel, data.courtLabel, data.modality, data.hasDrone, data.hasPhotos,
       ],
     );
     return updated.rows[0]!;
@@ -226,6 +231,8 @@ export interface PublicEvent {
   price_cents: number;
   capacity: number;
   notes: string | null;
+  has_drone: boolean;
+  has_photos: boolean;
   status: EventRow["status"];
   taken: number;
   organizer_name: string;
@@ -241,7 +248,7 @@ export async function getPublicEvent(slug: string): Promise<PublicEvent | null> 
   return queryOne<PublicEvent>(
     `SELECT e.id, e.organizer_id, e.slug, e.name, e.venue, e.address, e.district, e.maps_url,
             e.field_label, e.court_label, e.modality, octet_length(e.photo) AS photo_v, e.starts_at, e.ends_at,
-            e.price_cents, e.capacity, e.notes, e.status,
+            e.price_cents, e.capacity, e.notes, e.has_drone, e.has_photos, e.status,
             COALESCE((SELECT SUM(spots) FROM registrations r WHERE r.event_id = e.id AND r.status IN ('PENDING','APPROVED')),0)::int AS taken,
             o.name AS organizer_name, o.holder_name, o.yape_phone, o.plin_phone, octet_length(o.qr_image) AS qr_v
        FROM events e JOIN organizers o ON o.id = e.organizer_id

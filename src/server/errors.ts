@@ -7,6 +7,8 @@ const STATUS = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   EVENT_FULL: 409,
+  /** Ya hay alguien con ese nombre en el evento: el navegador pregunta si es otra persona. */
+  DUPLICATE_NAME: 409,
   INVALID_STATE: 409,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA: 415,

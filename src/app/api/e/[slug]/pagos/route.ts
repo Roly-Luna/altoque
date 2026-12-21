@@ -1,5 +1,6 @@
 import { appOrigin, clientIp, publicRoute, rateLimit, readForm } from "@/server/http";
 import { notifyPaymentSubmitted } from "@/server/notify";
+import { verifiedReading } from "@/server/receipt-ai";
 import { readImage } from "@/server/images";
 import { submitPayment } from "@/server/registrations";
 
@@ -9,19 +10,19 @@ export const POST = publicRoute<{ slug: string }>(async ({ req, params }) => {
   const form = await readForm(req);
   const receipt = await readImage(form.get("receipt"), 900_000, "la captura del pago");
   const guests = form.getAll("guests").map((g) => String(g));
+  // Si la captura se leyó con IA, mandan esos valores (firmados para esta imagen), no los del navegador.
+  const ai = await verifiedReading(form.get("aiToken"), params.slug, receipt.buffer);
   const result = await submitPayment(
     params.slug,
     {
       fullName: form.get("fullName"),
-      docType: form.get("docType"),
-      docNumber: form.get("docNumber"),
       spots: form.get("spots"),
       guests,
       method: form.get("method"),
-      operationNumber: form.get("operationNumber"),
-      receiptAmountCents: form.get("receiptAmountCents"),
+      operationNumber: ai?.operationNumber ?? form.get("operationNumber"),
+      receiptAmountCents: ai?.amountCents ?? form.get("receiptAmountCents"),
       email: form.get("email") ?? "",
-      phone: form.get("phone") ?? "",
+      sameNameOk: form.get("sameNameOk") === "true",
       acceptTerms: form.get("acceptTerms") === "true",
     },
     receipt,

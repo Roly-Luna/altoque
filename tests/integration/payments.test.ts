@@ -85,10 +85,10 @@ describe("aislamiento y privacidad", () => {
     const pub = (await getPublicEvent(event.slug))! as unknown as Record<string, unknown>;
     expect(pub).not.toHaveProperty("email");
     expect(JSON.stringify(pub)).not.toContain("@gmail.com");
-    const { code } = await pay(event.slug, { docNumber: "71234567" });
+    const { code } = await pay(event.slug, { email: "jugador@gmail.com" });
     const status = (await getPaymentByCode(code))! as unknown as Record<string, unknown>;
-    expect(status).not.toHaveProperty("doc_number");
-    expect(status.doc_last).toBe("567");
+    expect(status).not.toHaveProperty("email");
+    expect(JSON.stringify(status)).not.toContain("@gmail.com");
   });
 
   it("borra capturas antiguas pero conserva el pago", async () => {

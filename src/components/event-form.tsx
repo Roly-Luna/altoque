@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ImageUp, MapPin, Users, X } from "lucide-react";
+import { Camera, ImageUp, MapPin, Users, Video, X } from "lucide-react";
 import { api, ApiError, issuesToFields } from "@/lib/api";
 import { compressToFit } from "@/lib/receipt-image";
 import { eventSchema, MODALITIES, modalityLabel } from "@/lib/validators";
@@ -17,6 +17,8 @@ export interface EventFormValues extends PlaceValues {
   price: string;
   capacity: string;
   notes: string;
+  hasDrone: boolean;
+  hasPhotos: boolean;
 }
 
 interface Props {
@@ -148,7 +150,31 @@ export function EventForm({ initial, eventId, priceLocked, photoUrl, copyPhotoFr
         {errors.file && <p className="text-sm text-bad">{errors.file}</p>}
       </div>
 
-      <Field label="Indicaciones (opcional)" htmlFor="notes" error={errors.notes} hint="Ej. traer camiseta clara y oscura.">
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-semibold">¿Qué incluye?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              ["hasDrone", Video, "Dron"],
+              ["hasPhotos", Camera, "Fotos"],
+            ] as const
+          ).map(([key, Icon, label]) => (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center gap-3 rounded-2xl border p-3 font-semibold transition has-[:checked]:border-primary has-[:checked]:bg-primary-soft"
+            >
+              <input
+                type="checkbox"
+                className="size-5 accent-[var(--primary)]"
+                checked={values[key]}
+                onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.checked }))}
+              />
+              <Icon className="size-5 text-muted-fg" aria-hidden /> {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <Field label="Más información (opcional)" htmlFor="notes" error={errors.notes} hint="Ej.: traer polo blanco y negro, hay estacionamiento, árbitro incluido.">
         <Textarea id="notes" rows={3} value={values.notes} onChange={set("notes")} />
       </Field>
       </FormSection>

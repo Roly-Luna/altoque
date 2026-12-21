@@ -38,3 +38,6 @@ uploads/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Copias que crea iCloud al sincronizar el Escritorio ("archivo 2.ts"). Nunca se suben.
+* [0-9].*
