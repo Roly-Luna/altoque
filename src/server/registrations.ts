@@ -32,8 +32,10 @@ export interface RegistrationRow {
   email: string | null;
   /** Fecha y hora del pago según la captura, si se pudo leer. */
   paid_at: Date | null;
-  /** La captura es de antes de crear el evento: posible captura vieja. */
+  /** El pago es de un día anterior al envío de la captura: posible captura antigua o falsa. */
   old_receipt: boolean;
+  /** Además, el pago es de un día anterior a la creación del versus. */
+  paid_before_event: boolean;
   created_at: Date;
   reviewed_at: Date | null;
 }
@@ -180,7 +182,11 @@ export async function listRegistrations(organizerId: string, eventId: string) {
   return query<RegistrationRow>(
     `SELECT r.id, r.event_id, r.code, r.payer_name, r.spots, r.guest_names, r.amount_cents, r.method,
             r.operation_number, r.status, r.reject_reason, r.keepers, r.receipt IS NOT NULL AS has_receipt, r.email, r.paid_at,
-            COALESCE(r.paid_at < e.created_at - interval '1 day', false) AS old_receipt, r.created_at, r.reviewed_at
+            -- Días de calendario en Lima. Las 3 horas evitan avisar de quien paga casi a medianoche y la envía enseguida.
+            COALESCE((r.paid_at AT TIME ZONE 'America/Lima')::date < (r.created_at AT TIME ZONE 'America/Lima')::date
+                     AND r.paid_at < r.created_at - interval '3 hours', false) AS old_receipt,
+            COALESCE((r.paid_at AT TIME ZONE 'America/Lima')::date < (e.created_at AT TIME ZONE 'America/Lima')::date, false) AS paid_before_event,
+            r.created_at, r.reviewed_at
        FROM registrations r JOIN events e ON e.id = r.event_id
       WHERE r.event_id = $1 AND r.organizer_id = $2
       ORDER BY (r.status = 'PENDING') DESC, r.created_at ASC`,

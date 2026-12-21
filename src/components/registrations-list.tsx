@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImageIcon, Inbox, Mail, TriangleAlert, X } from "lucide-react";
+import { Check, ImageIcon, Inbox, Mail, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { METHOD_LABELS } from "@/lib/validators";
+import { OldReceiptAlert, formatPaidAt } from "./old-receipt-alert";
 import { ReceiptDialog, RejectDialog } from "./review-dialogs";
 import { toast } from "./toast";
 import { Alert, Button, EmptyState, StatusBadge, cn } from "./ui";
@@ -25,6 +26,7 @@ export interface RegistrationItem {
   email: string | null;
   paid_at: string | null;
   old_receipt: boolean;
+  paid_before_event: boolean;
   created_at: string;
 }
 
@@ -101,7 +103,7 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
       ) : (
         <ul className="stagger space-y-3">
           {shown.map((r) => (
-            <li key={r.id} className={cn("surface p-4 sm:p-5", r.status === "PENDING" && "border-warn/60")}>
+            <li key={r.id} className={cn("surface p-4 sm:p-5", r.status === "PENDING" && (r.old_receipt ? "border-bad/60" : "border-warn/60"))}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-lg font-bold leading-tight">
@@ -137,8 +139,8 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   </div>
                   <div className="flex flex-col items-center justify-center gap-1 px-2 py-3">
                     <dt className="text-xs font-semibold text-muted-fg">Fecha y hora del pago</dt>
-                    <dd className={cn("font-bold tabular", !r.paid_at && "font-normal text-muted-fg")}>
-                      {r.paid_at ? time.format(new Date(r.paid_at)) : r.method === "MANUAL" ? "Lo agregaste a mano" : "Ver en la captura"}
+                    <dd className={cn("font-bold tabular", !r.paid_at && "font-normal text-muted-fg", r.old_receipt && "text-bad")}>
+                      {r.paid_at ? formatPaidAt(r.paid_at, r.created_at) : r.method === "MANUAL" ? "Lo agregaste a mano" : "Ver en la captura"}
                     </dd>
                   </div>
                 </dl>
@@ -148,20 +150,23 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   </button>
                 )}
               </div>
-              {r.old_receipt && (
-                <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-warn">
-                  <TriangleAlert className="size-4 shrink-0" aria-hidden /> La captura es de antes de que crearas este versus. Revísala bien.
-                </p>
-              )}
+              {r.status === "PENDING" && oldReceiptAlert(r, "mt-3")}
               {r.status === "REJECTED" && r.reject_reason && <p className="mt-2 text-sm text-bad">Motivo: {r.reject_reason}</p>}
               {r.status === "PENDING" && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Button variant="outline" onClick={() => setRejecting(r)} disabled={busy === r.id}>
                     <X className="size-4" aria-hidden /> Rechazar
                   </Button>
-                  <Button onClick={() => review(r, "approve")} loading={busy === r.id}>
-                    <Check className="size-4" aria-hidden /> Aprobar
-                  </Button>
+                  {/* Con advertencia no se aprueba de un toque: primero se ve la captura. */}
+                  {r.old_receipt && r.has_receipt ? (
+                    <Button onClick={() => setReceiptFor(r)} disabled={busy === r.id}>
+                      <ImageIcon className="size-4" aria-hidden /> Revisar
+                    </Button>
+                  ) : (
+                    <Button onClick={() => review(r, "approve")} loading={busy === r.id}>
+                      <Check className="size-4" aria-hidden /> Aprobar
+                    </Button>
+                  )}
                 </div>
               )}
             </li>
@@ -175,6 +180,7 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
           src={`/api/panel/registrations/${receiptFor.id}/receipt`}
           busy={busy === receiptFor.id}
           error={error}
+          warning={receiptFor.status === "PENDING" && oldReceiptAlert(receiptFor, "mb-3")}
           onClose={() => setReceiptFor(null)}
           onApprove={() => review(receiptFor, "approve")}
           onReject={() => (setRejecting(receiptFor), setReceiptFor(null))}
@@ -182,7 +188,9 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
       )}
       {rejecting && (
         <RejectDialog
+          key={rejecting.id}
           payment={reviewable(rejecting)}
+          suggestedReason={rejecting.old_receipt ? "La captura es de una fecha anterior" : undefined}
           text="El participante verá el motivo y sus cupos quedarán libres."
           busy={busy === rejecting.id}
           error={error}
@@ -193,5 +201,8 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
     </section>
   );
 }
+
+const oldReceiptAlert = (r: RegistrationItem, className: string) =>
+  r.old_receipt && r.paid_at && <OldReceiptAlert paidAt={r.paid_at} sentAt={r.created_at} beforeEvent={r.paid_before_event} className={className} />;
 
 const reviewable = (r: RegistrationItem) => ({ ...r, payer: r.payer_name, pending: r.status === "PENDING" });
