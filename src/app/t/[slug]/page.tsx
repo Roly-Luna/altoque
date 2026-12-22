@@ -5,7 +5,7 @@ import { getPublicTournament, liveSnapshot, planFor } from "@/server/tournaments
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { TournamentLive } from "@/components/tournament-live";
 import { InfoGrid } from "@/components/ui";
-import { mapsLink } from "@/lib/format";
+import { formatDay, mapsLink } from "@/lib/format";
 import { tournamentInfo } from "@/lib/tournament-info";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,9 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const detail = await getPublicTournament((await params).slug);
-  return { title: detail?.tournament.name ?? "Torneo no encontrado" };
+  if (!detail) return { title: "Torneo no encontrado" };
+  const { tournament: t, teams } = detail;
+  return { title: t.name, description: `Torneo de ${teams.length} equipos · ${formatDay(t.starts_at)} · ${t.venue}` };
 }
 
 export default async function PublicTournamentPage({ params }: Props) {
