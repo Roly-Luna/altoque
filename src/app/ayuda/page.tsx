@@ -1,8 +1,9 @@
 import { Rich } from "@/components/rich";
 import type { Metadata } from "next";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Mail } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, IconTile } from "@/components/ui";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const dynamic = "force-static";
 export const metadata: Metadata = { title: "Ayuda", description: "Respuestas para quienes juegan y para quienes organizan." };
@@ -16,7 +17,7 @@ const TOPICS = [
       ["No lee bien mi captura", "Sube la captura original y completa, sin recortar y sin fotografiar la pantalla. Si dice que el monto no coincide, revisa cuántos jugadores marcaste."],
       ["¿Puedo pagar por mis amigos?", "Sí. Sube la cantidad de jugadores con el botón «+» y haz un solo pago por el total."],
       ["¿Cómo sé si ya estoy inscrito?", "Al enviar tu pago se abre una página con el estado. Guarda ese link: ahí verás cuando quien organiza lo confirme."],
-      ["¿Me devuelven el dinero si no voy?", "Al Toque Fútbol no hace devoluciones. El pago va directo a quien organiza, así que conversa con esa persona."],
+      ["¿Me devuelven el dinero si no voy o se cancela?", "Al Toque Fútbol no recibe tu dinero ni hace devoluciones. El pago va directo a quien organiza, así que coordina con esa persona."],
     ],
   },
   {
@@ -56,7 +57,14 @@ export default function HelpPage() {
             </section>
           ))}
         </div>
-        <div className="pitch mt-12 flex flex-col items-center justify-between gap-4 rounded-3xl p-8 text-center sm:flex-row sm:text-left">
+        <a href={`mailto:${CONTACT_EMAIL}`} className="surface surface-link mt-8 flex items-center gap-4 p-4 sm:p-5">
+          <IconTile icon={Mail} tone="sky" />
+          <span className="min-w-0">
+            <span className="block font-bold">¿No encontraste tu respuesta? Escríbenos</span>
+            <span className="block break-words font-semibold text-primary">{CONTACT_EMAIL}</span>
+          </span>
+        </a>
+        <div className="pitch mt-8 flex flex-col items-center justify-between gap-4 rounded-3xl p-8 text-center sm:flex-row sm:text-left">
           <p className="font-display text-2xl font-bold">¿Listo para tu próxima pichanga?</p>
           <ButtonLink href="/ingresar?crear=1" variant="lime" size="lg">
             Organizar gratis
