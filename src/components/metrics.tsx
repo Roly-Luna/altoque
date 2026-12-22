@@ -67,21 +67,21 @@ export function MetricStat({ icon, tone, label, metric, format = number, detail 
   );
 }
 
-/** Barras horizontales ordenadas. Con `share`, el valor también se lee como parte del total. */
+/** Barras horizontales ordenadas. Con `share`, también dice qué parte es del total. Un 0 se muestra como 0. */
 export function Bars({ items, share, empty }: { items: { key: string; label: string; value: number; text?: string }[]; share?: boolean; empty: string }) {
   const max = Math.max(0, ...items.map((i) => i.value));
   const total = items.reduce((sum, i) => sum + i.value, 0);
-  if (max === 0) return <Missing>{empty}</Missing>;
+  if (items.length === 0) return <Missing>{empty}</Missing>;
   return (
     <ul className="space-y-2.5">
       {items.map((i) => (
         <li key={i.key} title={`${i.label}: ${number(i.value)}`}>
           <p className="flex justify-between gap-3 text-sm">
             <span className="min-w-0 truncate font-medium">{i.label}</span>
-            <span className="shrink-0 font-bold tabular">{i.text ?? (share ? percentText(i.value, total) : number(i.value))}</span>
+            <span className="shrink-0 font-bold tabular">{i.text ?? number(i.value)}{share && total > 0 && <span className="font-medium text-muted-fg"> · {percentText(i.value, total)}</span>}</span>
           </p>
           <div className="mt-1 h-2 rounded-r bg-muted" aria-hidden>
-            <div className="h-full origin-left animate-grow-x rounded-r bg-primary" style={{ width: `${Math.max((i.value / max) * 100, i.value > 0 ? 1 : 0)}%` }} />
+            <div className="h-full origin-left animate-grow-x rounded-r bg-primary" style={{ width: `${i.value > 0 ? Math.max((i.value / max) * 100, 1) : 0}%` }} />
           </div>
         </li>
       ))}

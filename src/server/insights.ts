@@ -4,8 +4,9 @@ import { query, queryOne } from "./db";
 import { env } from "./env";
 import { notFound } from "./errors";
 import { assertUuid, parse } from "./validate";
-import { addDays, limaDateTime } from "@/lib/format";
+import { addDays, limaDateTime, mapsLink } from "@/lib/format";
 import { change, insightRange, toCsv, type Days, type FunnelStep } from "@/lib/insights";
+import { venueUses, type VenueRow } from "@/lib/venues";
 import { ACTIONS, DEVICES, PAGES, SOURCES, THEMES } from "@/lib/metrics";
 
 // Métricas para la cuenta dueña (/admin/metricas). El dinero, las cuentas y los jugadores salen de las tablas del
@@ -113,7 +114,7 @@ export async function insights(days: Days, now = new Date()) {
   // Los embudos solo cuentan desde que se miden las visitas: si no, habría más cuentas que visitas.
   const funnelFrom = `GREATEST($1::timestamptz, (SELECT min(day)::timestamp ${LIMA} FROM metric_counts WHERE day < ($2::timestamptz ${LIMA})::date))`;
 
-  const [daily, usage, organizerFunnel, payments, topEvents, topTournaments, repeated, active, topOrganizers, leaving, cohorts, images, database] = await Promise.all([
+  const [daily, usage, organizerFunnel, payments, topEvents, topTournaments, venueRows, repeated, active, topOrganizers, leaving, cohorts, images, database] = await Promise.all([
     dailyRows(previousFrom, today),
     query<{ name: string; dim: string; count: number; total: number; since: string }>(
       `SELECT name, dim, sum(count) AS count, sum(total) AS total, (SELECT min(day)::text FROM metric_counts) AS since
@@ -161,6 +162,19 @@ export async function insights(days: Days, now = new Date()) {
               (SELECT count(*) FROM tournament_teams x WHERE x.tournament_id = t.id)::int AS teams
          FROM tournaments t JOIN organizers o ON o.id = t.organizer_id
         WHERE t.created_at >= $1 AND t.created_at < $2 ORDER BY teams DESC, t.starts_at DESC LIMIT 10`,
+      bounds,
+    ),
+    query<VenueRow>(
+      `SELECT venue, address, district, maps_url, field_label, court_label,
+              (count(*) FILTER (WHERE kind = 'E'))::int AS events, (count(*) FILTER (WHERE kind = 'T'))::int AS tournaments,
+              COALESCE(sum(players), 0)::int AS players, max(created_at) AS last_at
+         FROM (SELECT 'E' AS kind, e.venue, e.address, e.district, e.maps_url, e.field_label, e.court_label, e.created_at,
+                      (SELECT sum(r.spots) FROM registrations r WHERE r.event_id = e.id AND r.status = 'APPROVED') AS players
+                 FROM events e WHERE e.created_at >= $1 AND e.created_at < $2 AND e.status <> 'CANCELED'
+               UNION ALL
+               SELECT 'T', venue, address, district, maps_url, field_label, court_label, created_at, 0
+                 FROM tournaments WHERE created_at >= $1 AND created_at < $2) x
+        GROUP BY venue, address, district, maps_url, field_label, court_label`,
       bounds,
     ),
     query<{ kind: "district" | "modality" | "price" | "size" | "slot"; district: string | null; modality: string | null; price_cents: number | null; capacity: number | null; dow: number | null; hour: number | null; count: number }>(
@@ -245,9 +259,12 @@ export async function insights(days: Days, now = new Date()) {
     }),
   ) as Record<DayKey, Metric>;
 
-  const pick = (name: string, labels: Record<string, string>): Share[] =>
-    usage.filter((u) => u.name === name && u.dim in labels).map((u) => ({ key: u.dim, label: labels[u.dim]!, count: u.count }));
   const counted = (name: string, dim: string) => usage.find((u) => u.name === name && u.dim === dim)?.count ?? 0;
+  // Toda la lista, de más a menos: lo que nadie usó sale en 0, no escondido.
+  const pick = (name: string, labels: Record<string, string>): Share[] =>
+    Object.entries(labels)
+      .map(([key, label]) => ({ key, label, count: counted(name, key) }))
+      .sort((a, b) => b.count - a.count);
   const o = organizerFunnel!;
   const p = payments!;
   const organizerSteps: FunnelStep[] = [
@@ -287,6 +304,8 @@ export async function insights(days: Days, now = new Date()) {
     playerSteps,
     topEvents,
     topTournaments,
+    /** Locales de los versus (sin los cancelados) y torneos creados en el periodo. */
+    venues: venueUses(venueRows),
     repeated: {
       districts: by("district").map((r) => ({ label: r.district?.replace(/ (De|Del|Y)(?= )/g, (w) => w.toLowerCase()) ?? null, count: r.count })),
       modalities: by("modality").map((r) => ({ label: r.modality, count: r.count })),
@@ -323,6 +342,12 @@ export function insightsCsv(data: Insights): string {
     [],
     ["Versus con más inscritos", "Organizador", "Cancha", "Distrito", "Inscritos", "% lleno"],
     ...data.topEvents.map((e) => [e.name, e.organizer, e.venue, e.district, e.players, e.filled]),
+    [],
+    ["Canchas más usadas", "Dirección", "Distrito", "Google Maps", "Versus", "Torneos", "Inscritos"],
+    ...data.venues.map((v) => [v.venue, v.address, v.district, mapsLink(v), v.events, v.tournaments, v.players]),
+    [],
+    ["Local", "Campo y cancha", "Veces usada"],
+    ...data.venues.flatMap((v) => [...v.courts.map((c) => [v.venue, c.label, c.count]), ...(v.unlabeled > 0 ? [[v.venue, "Sin indicar", v.unlabeled]] : [])]),
     [],
     ["Uso", "Detalle", "Veces"],
     ...shares("De dónde vienen", data.sources),

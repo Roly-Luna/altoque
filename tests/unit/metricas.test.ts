@@ -32,7 +32,7 @@ describe("métricas", () => {
     expect(deviceOf(ANDROID)).toBe("celular");
     expect(deviceOf(DESKTOP)).toBe("computadora");
     expect(deviceOf("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)")).toBe("tablet");
-    for (const ua of ["", "Mozilla/5.0 (compatible; Googlebot/2.1)", "WhatsApp/2.23.20.0", "facebookexternalhit/1.1", "curl/8.4.0"]) expect(isBot(ua)).toBe(true);
+    for (const ua of ["", "Mozilla/5.0 (compatible; Googlebot/2.1)", "WhatsApp/2.23.20.0", "facebookexternalhit/1.1", "meta-externalagent/1.1", "facebookcatalog/1.0", "curl/8.4.0"]) expect(isBot(ua)).toBe(true);
     expect(isBot(ANDROID)).toBe(false);
     expect(isBot(ANDROID.replace("SM-A546E", "CUBOT P80"))).toBe(false);
   });
