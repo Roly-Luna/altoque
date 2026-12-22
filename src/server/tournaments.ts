@@ -1,5 +1,6 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
+import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
 import { refundPass, requirePass } from "./plans";
 import { eventSlug } from "./ids";
@@ -183,11 +184,12 @@ export async function updateTournament(organizerId: string, tournamentId: string
 export async function deleteTournament(organizerId: string, tournamentId: string) {
   assertUuid(tournamentId, "El torneo");
   await transaction(async (client) => {
-    const { rows } = await client.query<{ refund: boolean }>(
-      `DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING used_credit AND starts_at > now() AS refund`,
+    const { rows } = await client.query<DeletedItem & { refund: boolean }>(
+      `DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING name, venue, starts_at, ends_at, used_credit AND starts_at > now() AS refund`,
       [tournamentId, organizerId],
     );
     if (!rows.length) throw notFound("El torneo");
+    await rememberDeleted(client, organizerId, "TOURNAMENT", rows[0]!);
     if (rows[0]!.refund) await refundPass(client, organizerId, "TOURNAMENT");
   });
 }
@@ -380,7 +382,7 @@ export async function listTournaments(organizerId: string) {
     `SELECT ${COLUMNS}, created_at,
             (SELECT count(*) FROM tournament_teams x WHERE x.tournament_id = t.id)::int AS teams,
             (SELECT count(*) FROM tournament_matches x WHERE x.tournament_id = t.id)::int AS matches,
-            (SELECT count(*) FROM tournament_matches x WHERE x.tournament_id = t.id AND x.home_goals IS NOT NULL)::int AS played
+            (SELECT count(*) FROM tournament_matches x WHERE x.tournament_id = t.id AND x.home_goals IS NOT NULL AND NOT x.live)::int AS played
        FROM tournaments t WHERE organizer_id = $1 ORDER BY starts_at DESC LIMIT 60`,
     [organizerId],
   );

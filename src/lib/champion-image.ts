@@ -143,7 +143,7 @@ export async function championImage(tournament: string, rows: StandingRow<TeamRo
   ctx.fillStyle = "#032313";
   ctx.fillRect(0, floor, W, H - floor);
   ctx.fillStyle = "#c8f536";
-  fitText(ctx, "Al Toque Deportes", cx, floor + 82, 900, 48);
+  fitText(ctx, "Al Toque Fútbol", cx, floor + 82, 900, 48);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("sin imagen"))), "image/png"));
 }

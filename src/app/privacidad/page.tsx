@@ -19,13 +19,13 @@ export default function PrivacyPage() {
       ]}
     >
       <p>
-        Esta política explica qué datos personales usa Al Toque Deportes, para qué y cuáles son tus derechos, según la Ley N.º 29733, Ley de Protección
+        Esta política explica qué datos personales usa Al Toque Fútbol, para qué y cuáles son tus derechos, según la Ley N.º 29733, Ley de Protección
         de Datos Personales, y su Reglamento (Decreto Supremo N.º 016-2024-JUS).
       </p>
 
       <h2>1. Responsable</h2>
       <p>
-        Al Toque Deportes es responsable de los datos que se guardan en la aplicación. Puedes escribirnos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        Al Toque Fútbol es responsable de los datos que se guardan en la aplicación. Puedes escribirnos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
       <p>
         Quien organiza un partido también usa los datos de sus jugadores (nombre, correo, captura) para su partido, y responde por el uso que les
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
       </ul>
 
       <h2>4. Con quién compartimos datos</h2>
-      <p>No vendemos ni alquilamos tus datos. Solo los compartimos con los servicios que hacen funcionar Al Toque Deportes:</p>
+      <p>No vendemos ni alquilamos tus datos. Solo los compartimos con los servicios que hacen funcionar Al Toque Fútbol:</p>
       <ul>
         <li>
           <strong>Amazon Web Services</strong>: aloja la aplicación y la base de datos.
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        Estos servicios pueden guardar los datos fuera del Perú (por ejemplo, en Estados Unidos). Al usar Al Toque Deportes autorizas esta transferencia, que
+        Estos servicios pueden guardar los datos fuera del Perú (por ejemplo, en Estados Unidos). Al usar Al Toque Fútbol autorizas esta transferencia, que
         se hace solo para los fines de esta política.
       </p>
       <p>También entregaremos datos si una autoridad competente los pide conforme a ley.</p>
@@ -138,7 +138,7 @@ export default function PrivacyPage() {
 
       <h2>9. Menores de edad</h2>
       <p>
-        Si un jugador es menor de 14 años, debe inscribirlo su madre, padre o tutor. Al Toque Deportes no está pensado para que menores creen cuentas de
+        Si un jugador es menor de 14 años, debe inscribirlo su madre, padre o tutor. Al Toque Fútbol no está pensado para que menores creen cuentas de
         organizador.
       </p>
 

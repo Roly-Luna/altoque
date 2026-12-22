@@ -8,7 +8,7 @@ import { organizerGrantSchema, planPaymentSchema, reviewSchema, settingsSchema, 
 import { env } from "./env";
 import type { Organizer } from "./session";
 
-// Suscripción de los organizadores a Al Toque Deportes. Se paga por Yape o Plin a la cuenta de la empresa,
+// Suscripción de los organizadores a Al Toque Fútbol. Se paga por Yape o Plin a la cuenta de la empresa,
 // con captura, y la empresa lo aprueba a mano en /admin: no hay verificación bancaria automática.
 
 export interface Settings {

@@ -11,8 +11,8 @@ export default function TermsPage() {
       title="Términos y condiciones"
       updated="diciembre de 2026"
       summary={[
-        "Al Toque Deportes es una herramienta para organizar pichangas y torneos. No es un banco ni una pasarela de pagos.",
-        "Pagas directo al Yape o Plin de quien organiza. Al Toque Deportes no recibe ni guarda tu dinero.",
+        "Al Toque Fútbol es una herramienta para organizar pichangas y torneos. No es un banco ni una pasarela de pagos.",
+        "Pagas directo al Yape o Plin de quien organiza. Al Toque Fútbol no recibe ni guarda tu dinero.",
         "Tu cupo queda confirmado cuando quien organiza revisa que tu pago le llegó.",
         "Si el partido se cancela, quien organiza debe devolverte lo que pagaste.",
         "Los planes para organizadores se pagan a mano por Yape o Plin. Nunca hay cobros automáticos.",
@@ -20,20 +20,20 @@ export default function TermsPage() {
     >
       <h2>1. Quiénes somos y qué hacemos</h2>
       <p>
-        Al Toque Deportes es una aplicación web que ayuda a organizadores de fútbol amateur a publicar partidos («pichangas») y torneos,
+        Al Toque Fútbol es una aplicación web que ayuda a organizadores de fútbol amateur a publicar partidos («pichangas») y torneos,
         compartir un link y llevar la lista de quienes pagaron. Puedes escribirnos a <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
-      <p>Al usar Al Toque Deportes aceptas estos términos. Si no estás de acuerdo, no uses la aplicación.</p>
+      <p>Al usar Al Toque Fútbol aceptas estos términos. Si no estás de acuerdo, no uses la aplicación.</p>
 
       <h2>2. Para jugadores</h2>
       <h3>Cómo pagas tu cupo</h3>
       <ul>
         <li>No necesitas crear una cuenta. Entras al link del partido, escribes tu nombre, pagas en tu app y subes la captura.</li>
         <li>
-          El dinero va <strong>directo a la cuenta de Yape o Plin de quien organiza</strong>. Al Toque Deportes no recibe, no retiene y no transfiere dinero.
+          El dinero va <strong>directo a la cuenta de Yape o Plin de quien organiza</strong>. Al Toque Fútbol no recibe, no retiene y no transfiere dinero.
         </li>
         <li>
-          Al Toque Deportes lee la captura para sacar el número de operación, el monto y la fecha. <strong>No es una verificación bancaria</strong>: quien organiza
+          Al Toque Fútbol lee la captura para sacar el número de operación, el monto y la fecha. <strong>No es una verificación bancaria</strong>: quien organiza
           confirma en su propia app que el dinero le llegó y recién ahí aprueba tu pago.
         </li>
         <li>Tu cupo queda separado mientras tu pago está por confirmar. Si quien organiza lo rechaza, verás el motivo y el cupo vuelve a quedar libre.</li>
@@ -60,7 +60,7 @@ export default function TermsPage() {
           Tú eres quien ofrece el partido o torneo a los jugadores. Eres responsable de que se realice como lo publicaste (fecha, cancha, precio), de
           atender a tus jugadores y de <strong>devolver el dinero si cancelas</strong>.
         </li>
-        <li>Antes de aprobar un pago, revisa en tu app de Yape o Plin que te llegó. Al Toque Deportes solo te ayuda a ordenarlo.</li>
+        <li>Antes de aprobar un pago, revisa en tu app de Yape o Plin que te llegó. Al Toque Fútbol solo te ayuda a ordenarlo.</li>
         <li>Si agregas jugadores a mano (te pagaron en efectivo o por fuera), esa información es tuya y bajo tu responsabilidad.</li>
         <li>
           Solo usa los datos de tus jugadores (nombre, correo) para organizar tus partidos. No los vendas ni los uses para publicidad sin su
@@ -68,7 +68,7 @@ export default function TermsPage() {
         </li>
       </ul>
 
-      <h2>4. Planes de Al Toque Deportes</h2>
+      <h2>4. Planes de Al Toque Fútbol</h2>
       <ul>
         <li>Las cuentas nuevas empiezan con una prueba gratis, sin tarjeta. La duración vigente se muestra en tu panel.</li>
         <li>
@@ -83,14 +83,14 @@ export default function TermsPage() {
 
       <h2>5. Disponibilidad y responsabilidad</h2>
       <ul>
-        <li>Hacemos lo posible para que Al Toque Deportes funcione siempre, pero puede haber fallas o mantenimientos. Si algo falla, escríbenos.</li>
-        <li>Al Toque Deportes no organiza los partidos y no responde por lo que pase en la cancha (lesiones, objetos perdidos, conducta de los asistentes).</li>
+        <li>Hacemos lo posible para que Al Toque Fútbol funcione siempre, pero puede haber fallas o mantenimientos. Si algo falla, escríbenos.</li>
+        <li>Al Toque Fútbol no organiza los partidos y no responde por lo que pase en la cancha (lesiones, objetos perdidos, conducta de los asistentes).</li>
         <li>Nada en estos términos limita los derechos que te da el Código de Protección y Defensa del Consumidor (Ley N.º 29571).</li>
       </ul>
 
       <h2>6. Reclamos</h2>
       <p>
-        Si tienes un problema con un pago, primero escríbele a quien organiza tu partido. Si el problema es con Al Toque Deportes o con tu plan, escríbenos a{" "}
+        Si tienes un problema con un pago, primero escríbele a quien organiza tu partido. Si el problema es con Al Toque Fútbol o con tu plan, escríbenos a{" "}
         <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> contándonos qué pasó. Te respondemos lo antes posible. También puedes acudir al
         Indecopi.
       </p>

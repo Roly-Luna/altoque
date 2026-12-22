@@ -1,9 +1,9 @@
 {
-  "name": "altoque-deportes",
+  "name": "altoque-futbol",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Al Toque Deportes: partidos y torneos con pago por Yape o Plin, listo para AWS Amplify.",
+  "description": "Al Toque Fútbol: partidos y torneos con pago por Yape o Plin, listo para AWS Amplify.",
   "engines": {
     "node": ">=24"
   },

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Paleta Al Toque Deportes. El verde es la marca y la acción principal. Cada color de apoyo tiene UN significado,
+ * Paleta Al Toque Fútbol. El verde es la marca y la acción principal. Cada color de apoyo tiene UN significado,
  * el mismo en toda la app, para reconocer las cosas sin leer:
  *   sun (amarillo) = falta hacer algo · sky (azul) = dinero y finanzas · violet = torneos · bad (rojo) = error o cancelar.
  * light-dark(claro, oscuro): el tema lo elige la persona (data-theme) o, si no eligió, su sistema.
