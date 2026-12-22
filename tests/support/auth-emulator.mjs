@@ -20,7 +20,7 @@ export function startAuthEmulator({ port = 0, publicUrl, storeFile } = {}) {
   const sendVerification = (email, callbackURL) => {
     const token = randomBytes(24).toString("hex");
     tokens.set(token, { email, use: "verify" });
-    mail(email, "Confirma tu correo en Al Toque", `${base}/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(callbackURL)}`);
+    mail(email, "Confirma tu correo en Al Toque Deportes", `${base}/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(callbackURL)}`);
   };
   const setPassword = (user, password) => {
     user.salt = randomBytes(16).toString("hex");
@@ -59,7 +59,7 @@ export function startAuthEmulator({ port = 0, publicUrl, storeFile } = {}) {
         tokens.set(token, { email, use: "reset" });
         const url = new URL(redirectTo);
         url.searchParams.set("token", token);
-        mail(email, "Cambia tu contraseña de Al Toque", url.toString());
+        mail(email, "Cambia tu contraseña de Al Toque Deportes", url.toString());
       }
       return [200, { status: true }];
     },

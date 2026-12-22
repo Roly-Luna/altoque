@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { Ban, Lock, LockOpen, Trash2 } from "lucide-react";
 import { ConfirmDialog, type ConfirmStep } from "./dialog";
-import { Button } from "./ui";
+import { ActionBody, actionClasses } from "./ui";
 
 type Action = "close" | "reopen" | "cancel" | "delete";
 
@@ -58,24 +59,24 @@ export function EventStatusActions({
   return (
     <>
       {live && status === "OPEN" && (
-        <Button variant="outline" size="sm" onClick={() => setAsking("close")}>
-          Cerrar pagos
-        </Button>
+        <button type="button" className={actionClasses()} onClick={() => setAsking("close")}>
+          <ActionBody icon={Lock} tone="sun" label="Cerrar pagos" help="Nadie más se inscribe" />
+        </button>
       )}
       {live && status === "CLOSED" && !started && (
-        <Button variant="outline" size="sm" onClick={() => setAsking("reopen")}>
-          Reabrir pagos
-        </Button>
+        <button type="button" className={actionClasses()} onClick={() => setAsking("reopen")}>
+          <ActionBody icon={LockOpen} label="Reabrir pagos" help="Vuelve a recibir jugadores" />
+        </button>
       )}
       {live && !started && hasPayments && (
-        <Button variant="danger" size="sm" onClick={() => setAsking("cancel")}>
-          Cancelar versus
-        </Button>
+        <button type="button" className={actionClasses(true)} onClick={() => setAsking("cancel")}>
+          <ActionBody icon={Ban} tone="bad" label="Cancelar versus" help="El partido ya no se juega" />
+        </button>
       )}
       {!hasPayments && (
-        <Button variant="danger" size="sm" onClick={() => setAsking("delete")}>
-          Eliminar
-        </Button>
+        <button type="button" className={actionClasses(true)} onClick={() => setAsking("delete")}>
+          <ActionBody icon={Trash2} tone="bad" label="Eliminar" help="Borra este versus" />
+        </button>
       )}
       {asking && (
         <ConfirmDialog

@@ -79,7 +79,7 @@ const GUIDE = [
   ["⚽", "Crea el partido", "Toca **«Nuevo versus»** y pon **cancha, hora, precio y cupos**. Si un equipo ya te pagó todo, márcalo como **«ya pagó completo»**."],
   ["📲", "Comparte el link", "Dentro del versus toca **«WhatsApp»**: el mensaje sale listo. **Cada jugador paga con su Yape o Plin** y sube su captura."],
   ["✅", "Aprueba los pagos", "Te llega un correo por cada pago. **Mira en tu Yape o Plin que llegó** y toca **«Aprobar»**."],
-  ["🧤", "Arma la lista", "Toca **🧤** para el arquero. **«Agregar jugador»** es para quien te pagó en efectivo. **«Sortear equipos»** los reparte parejo."],
+  ["🧤", "Arma la lista", "Toca **🧤** para el arquero. **«Agregar jugador»** es para quien te pagó en efectivo **o aún no paga**. Prende **«Armar equipos»** para sortearlos."],
   ["🏆", "Torneos en vivo", "Pulsa **«Empezar en vivo»** y anota cada gol con **«+ Gol»**. Todos ven el marcador al instante."],
 ] as const;
 
@@ -89,7 +89,7 @@ function QuickGuide({ open }: { open: boolean }) {
     <details open={open} className="surface group overflow-hidden">
       <summary className="flex list-none items-center gap-3 p-4 sm:px-5">
         <Lightbulb className="size-5 text-warn" aria-hidden />
-        <span className="flex-1 font-display text-lg font-bold">Cómo usar Al Toque</span>
+        <span className="flex-1 font-display text-lg font-bold">Cómo usar Al Toque Deportes</span>
         <ChevronDown className="size-5 text-muted-fg transition group-open:rotate-180" aria-hidden />
       </summary>
       <ol className="grid gap-3 border-t p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">

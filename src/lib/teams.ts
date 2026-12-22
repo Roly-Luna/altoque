@@ -15,8 +15,8 @@ function shuffle<T>(items: T[], random: () => number): T[] {
  * Reparte a los jugadores en `count` equipos parejos: primero un arquero por equipo (si hay),
  * luego el resto al azar, siempre al equipo con menos jugadores.
  */
-export function drawTeams(players: RosterEntry[], count: number, random: () => number = Math.random): RosterEntry[][] {
-  const teams: RosterEntry[][] = Array.from({ length: Math.max(1, count) }, () => []);
+export function drawTeams<T extends RosterEntry>(players: T[], count: number, random: () => number = Math.random): T[][] {
+  const teams: T[][] = Array.from({ length: Math.max(1, count) }, () => []);
   const keepers = shuffle(players.filter((p) => p.keeper), random);
   const others = shuffle(players.filter((p) => !p.keeper), random);
   const smallest = () => teams.reduce((min, t) => (t.length < min.length ? t : min), teams[0]!);

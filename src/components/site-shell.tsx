@@ -38,7 +38,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-muted-fg sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <Logo />
-          <p className="mt-1">Pichangas y torneos pagados por Yape o Plin. Lima, Perú.</p>
+          <p className="mt-1">Partidos y torneos pagados por Yape o Plin. Lima, Perú.</p>
         </div>
         <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold [&_a:hover]:text-primary">
           <Link href="/eventos">Versus</Link>

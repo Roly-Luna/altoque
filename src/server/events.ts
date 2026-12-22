@@ -5,7 +5,7 @@ import { eventSlug } from "./ids";
 import { assertUuid, parse } from "./validate";
 import { requirePass, refundPass } from "./plans";
 import type { Organizer } from "./session";
-import { eventSchema, eventStatusSchema, publicFiltersSchema, reservedSpots } from "@/lib/validators";
+import { eventOptionsSchema, eventSchema, eventScoreSchema, eventStatusSchema, publicFiltersSchema, reservedSpots } from "@/lib/validators";
 import { addDays, limaDateTime, parseMoneyToCents, toLimaParts, toTimes } from "@/lib/format";
 
 export interface EventRow {
@@ -29,6 +29,11 @@ export interface EventRow {
   notes: string | null;
   has_drone: boolean;
   has_photos: boolean;
+  /** Otras cosas que incluye (árbitro, chalecos…). */
+  extras: string[];
+  /** Funciones que quien organiza prende o apaga. */
+  show_score: boolean;
+  show_lineup: boolean;
   /** Cupos tomados por los equipos que pagaron completo por fuera. */
   reserved_spots: number;
   status: "OPEN" | "CLOSED" | "CANCELED";
@@ -36,10 +41,17 @@ export interface EventRow {
 }
 
 export interface EventTeam {
+  /** null en los versus antiguos, que no guardaron equipos. */
+  id: string | null;
   position: number;
   name: string | null;
   full_paid: boolean;
+  /** Versión del logo para el caché, o null si no tiene. */
+  logo_v: number | null;
+  score: number;
 }
+
+type TeamInput = { name: string | null; fullPaid: boolean; logoFrom: string | null };
 
 export interface EventWithStats extends EventRow {
   taken: number; // cupos pagados (en validación + aprobados)
@@ -50,7 +62,7 @@ export interface EventWithStats extends EventRow {
 // Nunca "e.*": la foto (bytea) solo se lee en su propia ruta.
 const COLUMNS = `e.id, e.organizer_id, e.slug, e.name, e.venue, e.address, e.district, e.maps_url, e.field_label,
   e.court_label, e.modality, octet_length(e.photo) AS photo_v, e.starts_at, e.ends_at, e.price_cents, e.capacity,
-  e.notes, e.has_drone, e.has_photos, e.reserved_spots, e.status, e.created_at`;
+  e.notes, e.has_drone, e.has_photos, e.extras, e.show_score, e.show_lineup, e.reserved_spots, e.status, e.created_at`;
 
 const STATS = `
   COALESCE(SUM(r.spots) FILTER (WHERE r.status IN ('PENDING','APPROVED')), 0)::int AS taken,
@@ -75,8 +87,9 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
     const usedCredit = await requirePass(client, organizer, "EVENT");
     const { rows } = await client.query<EventRow>(
     `INSERT INTO events AS e (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes,
-                              maps_url, field_label, court_label, modality, used_credit, has_drone, has_photos, reserved_spots, photo, photo_mime)
-     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$17,$18,$19,$20, src.photo, src.photo_mime
+                              maps_url, field_label, court_label, modality, used_credit, has_drone, has_photos, reserved_spots,
+                              extras, show_score, show_lineup, photo, photo_mime)
+     SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$17,$18,$19,$20,$21,$22,$23, src.photo, src.photo_mime
        FROM (SELECT 1) one LEFT JOIN events src ON src.id = $16::uuid AND src.organizer_id = $1
      RETURNING ${COLUMNS}`,
     [
@@ -100,26 +113,86 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
       data.hasDrone,
       data.hasPhotos,
       reservedSpots(data.capacity, data.teams),
+      data.extras,
+      data.showScore,
+      data.showLineup,
     ],
     );
-    await saveTeams(client, rows[0]!.id, data.teams);
+    await saveTeams(client, organizer.id, rows[0]!.id, data.teams);
     return rows[0]!;
   });
 }
 
-async function saveTeams(client: Client, eventId: string, teams: { name: string | null; fullPaid: boolean }[]) {
-  await client.query(`DELETE FROM event_teams WHERE event_id = $1`, [eventId]);
+/** Guarda los equipos por posición: al editar se conservan el logo y el marcador de cada uno. */
+async function saveTeams(client: Client, organizerId: string, eventId: string, teams: TeamInput[]) {
   await client.query(
-    `INSERT INTO event_teams (event_id, position, name, full_paid)
-     SELECT $1, t.ord, t.name, t.paid FROM unnest($2::text[], $3::boolean[]) WITH ORDINALITY AS t(name, paid, ord)`,
-    [eventId, teams.map((t) => t.name), teams.map((t) => t.fullPaid)],
+    `INSERT INTO event_teams (event_id, position, name, full_paid, logo, logo_mime)
+     SELECT $1, t.ord, t.name, t.paid, src.logo, src.logo_mime
+       FROM unnest($2::text[], $3::boolean[], $4::uuid[]) WITH ORDINALITY AS t(name, paid, source, ord)
+       LEFT JOIN (SELECT s.id, s.logo, s.logo_mime FROM event_teams s JOIN events o ON o.id = s.event_id AND o.organizer_id = $5) src ON src.id = t.source
+     ON CONFLICT (event_id, position) DO UPDATE SET name = EXCLUDED.name, full_paid = EXCLUDED.full_paid`,
+    [eventId, teams.map((t) => t.name), teams.map((t) => t.fullPaid), teams.map((t) => t.logoFrom), organizerId],
   );
+  await client.query(`DELETE FROM event_teams WHERE event_id = $1 AND position > $2`, [eventId, teams.length]);
+  // Quien estaba en un equipo que ya no existe queda sin equipo.
+  await client.query(
+    `UPDATE registrations SET team_slots = ARRAY(SELECT CASE WHEN x.s > $2 THEN 0 ELSE x.s END FROM unnest(team_slots) WITH ORDINALITY AS x(s, o) ORDER BY x.o)
+      WHERE event_id = $1 AND $2 < ANY(team_slots)`,
+    [eventId, teams.length],
+  );
+}
+
+/** Los versus antiguos no guardaron equipos: se crean los 2 por defecto antes de ponerles logo o marcador. */
+async function ensureTeams(eventId: string) {
+  await query(
+    `INSERT INTO event_teams (event_id, position) SELECT $1, p FROM generate_series(1, 2) p
+      WHERE NOT EXISTS (SELECT 1 FROM event_teams WHERE event_id = $1) ON CONFLICT DO NOTHING`,
+    [eventId],
+  );
+}
+
+/** Prende o apaga el marcador y los equipos armados. */
+export async function setEventOptions(organizerId: string, eventId: string, input: unknown) {
+  const data = parse(eventOptionsSchema, input);
+  await getOwnedEvent(organizerId, eventId);
+  await query(`UPDATE events SET show_score = COALESCE($2, show_score), show_lineup = COALESCE($3, show_lineup) WHERE id = $1`, [
+    eventId, data.showScore ?? null, data.showLineup ?? null,
+  ]);
+}
+
+export async function updateEventScore(organizerId: string, eventId: string, input: unknown) {
+  const data = parse(eventScoreSchema, input);
+  const event = await getOwnedEvent(organizerId, eventId);
+  if (!event.show_score) throw invalidState("Primero prende el marcador de este versus.");
+  await ensureTeams(eventId);
+  if ("reset" in data) {
+    await query(`UPDATE event_teams SET score = 0 WHERE event_id = $1`, [eventId]);
+    return;
+  }
+  const row = await queryOne(`UPDATE event_teams SET score = LEAST(GREATEST(score + $3, 0), 99) WHERE event_id = $1 AND position = $2 RETURNING id`, [
+    eventId, data.position, data.delta,
+  ]);
+  if (!row) throw notFound("El equipo");
+}
+
+export async function setEventTeamLogo(organizerId: string, eventId: string, position: number, image: { buffer: Buffer; mime: string } | null) {
+  await getOwnedEvent(organizerId, eventId);
+  await ensureTeams(eventId);
+  const row = Number.isInteger(position)
+    ? await queryOne(`UPDATE event_teams SET logo = $3, logo_mime = $4 WHERE event_id = $1 AND position = $2 RETURNING id`, [
+        eventId, position, image?.buffer ?? null, image?.mime ?? null,
+      ])
+    : null;
+  if (!row) throw notFound("El equipo");
 }
 
 /** Equipos del evento en orden. Los eventos creados antes de esta opción no tienen: se muestran 2 sin nombre. */
 export async function listEventTeams(eventId: string): Promise<EventTeam[]> {
-  const rows = await query<EventTeam>(`SELECT position, name, full_paid FROM event_teams WHERE event_id = $1 ORDER BY position`, [eventId]);
-  return rows.length ? rows : [1, 2].map((position) => ({ position, name: null, full_paid: false }));
+  const rows = await query<EventTeam>(
+    `SELECT id, position, name, full_paid, octet_length(logo) AS logo_v, score FROM event_teams WHERE event_id = $1 ORDER BY position`,
+    [eventId],
+  );
+  return rows.length ? rows : [1, 2].map((position) => ({ id: null, position, name: null, full_paid: false, logo_v: null, score: 0 }));
 }
 
 export async function updateEvent(organizer: Organizer, eventId: string, input: unknown) {
@@ -132,7 +205,7 @@ export async function updateEvent(organizer: Organizer, eventId: string, input: 
     await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
     const { rows } = await client.query<{ taken: number; paid: number }>(
       `SELECT COALESCE(SUM(spots) FILTER (WHERE status IN ('PENDING','APPROVED')),0)::int AS taken,
-              COUNT(*)::int AS paid
+              (COUNT(*) FILTER (WHERE status <> 'UNPAID'))::int AS paid
          FROM registrations WHERE event_id = $1`,
       [eventId],
     );
@@ -153,14 +226,15 @@ export async function updateEvent(organizer: Organizer, eventId: string, input: 
     const updated = await client.query<EventRow>(
       `UPDATE events AS e SET name=$2, venue=$3, address=$4, district=$5, starts_at=$6, ends_at=$7, price_cents=$8, capacity=$9,
               notes=$10, maps_url=$11, field_label=$12, court_label=$13, modality=$14,
-              has_drone=$15, has_photos=$16, reserved_spots=$17
+              has_drone=$15, has_photos=$16, reserved_spots=$17, extras=$18, show_score=$19, show_lineup=$20
         WHERE e.id = $1 RETURNING ${COLUMNS}`,
       [
         eventId, data.name, data.venue, data.address, data.district, startsAt, endsAt, priceCents, data.capacity, data.notes,
         data.mapsUrl, data.fieldLabel, data.courtLabel, data.modality, data.hasDrone, data.hasPhotos, reserved,
+        data.extras, data.showScore, data.showLineup,
       ],
     );
-    await saveTeams(client, eventId, data.teams);
+    await saveTeams(client, organizer.id, eventId, data.teams);
     return updated.rows[0]!;
   });
 }
@@ -179,7 +253,7 @@ export async function deleteEvent(organizerId: string, eventId: string) {
   await getOwnedEvent(organizerId, eventId);
   await transaction(async (client) => {
     await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
-    const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 LIMIT 1`, [eventId]);
+    const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 AND status <> 'UNPAID' LIMIT 1`, [eventId]);
     if (paid.rowCount) throw invalidState("Este versus ya tiene pagos: no se puede eliminar, solo cancelar.");
     const { rows } = await client.query<{ refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING used_credit AND starts_at > now() AS refund`, [eventId]);
     if (rows[0]?.refund) await refundPass(client, organizerId, "EVENT");
@@ -266,6 +340,9 @@ export interface PublicEvent {
   notes: string | null;
   has_drone: boolean;
   has_photos: boolean;
+  extras: string[];
+  show_score: boolean;
+  show_lineup: boolean;
   reserved_spots: number;
   status: EventRow["status"];
   taken: number;
@@ -282,7 +359,7 @@ export async function getPublicEvent(slug: string): Promise<PublicEvent | null> 
   return queryOne<PublicEvent>(
     `SELECT e.id, e.organizer_id, e.slug, e.name, e.venue, e.address, e.district, e.maps_url,
             e.field_label, e.court_label, e.modality, octet_length(e.photo) AS photo_v, e.starts_at, e.ends_at,
-            e.price_cents, e.capacity, e.notes, e.has_drone, e.has_photos, e.reserved_spots, e.status,
+            e.price_cents, e.capacity, e.notes, e.has_drone, e.has_photos, e.extras, e.show_score, e.show_lineup, e.reserved_spots, e.status,
             COALESCE((SELECT SUM(spots) FROM registrations r WHERE r.event_id = e.id AND r.status IN ('PENDING','APPROVED')),0)::int AS taken,
             o.name AS organizer_name, o.holder_name, o.yape_phone, o.plin_phone, octet_length(o.qr_image) AS qr_v
        FROM events e JOIN organizers o ON o.id = e.organizer_id

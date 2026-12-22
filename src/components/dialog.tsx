@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { Rich } from "./rich";
 import { Alert, Button } from "./ui";
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -66,7 +67,9 @@ export function ConfirmDialog({ steps, danger, onConfirm, onClose }: { steps: Co
           Confirmación {index + 1} de {steps.length}
         </p>
       )}
-      <p className="mt-1 text-sm">{step.body}</p>
+      <p className="mt-1 text-sm">
+        <Rich text={step.body} />
+      </p>
       {error && (
         <Alert tone="bad" className="mt-3">
           {error}

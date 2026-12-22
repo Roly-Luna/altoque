@@ -51,7 +51,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </section>
 
         <section className="mx-auto w-full max-w-md">
-          <h1 className="text-3xl font-extrabold">Organiza con Al Toque</h1>
+          <h1 className="text-3xl font-extrabold">Organiza con Al Toque Deportes</h1>
           <p className="mt-1 text-muted-fg">Empiezas con una prueba gratis. ¿Solo vas a jugar? No necesitas cuenta: usa el link de tu versus.</p>
           <div className="surface mt-6 space-y-5 p-5 sm:p-6">
             {aviso === "confirmado" && <Alert tone="ok">¡Correo confirmado! Ya puedes entrar con tu contraseña.</Alert>}

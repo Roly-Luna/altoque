@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Clock, Copy, MessageCircle, Plus, Shield, Shuffle, Trash2, UserPlus, Users } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Copy, MessageCircle, Plus, Trash2, UserPlus, Users } from "lucide-react";
 import { api } from "@/lib/api";
-import { lineupText, teamLabel, whatsappLink, type RosterEntry } from "@/lib/share-text";
-import { drawTeams } from "@/lib/teams";
+import { freeSpots, teamLabel, whatsappLink, type RosterEntry } from "@/lib/share-text";
 import { KeeperToggle } from "./checkout-form";
 import { ConfirmDialog, Dialog } from "./dialog";
+import { LineupBoard } from "./lineup-board";
+import { Rich } from "./rich";
+import { TeamBadge, type BadgeTeam } from "./team-badge";
 import { toast } from "./toast";
-import { Alert, Button, Input, buttonClasses, cn } from "./ui";
+import { ActionBody, Alert, Button, Input, actionClasses, cn } from "./ui";
 import { CopyLinkButton } from "./copy-link-button";
 
 export interface RosterPlayer extends RosterEntry {
@@ -20,13 +22,11 @@ export interface RosterPlayer extends RosterEntry {
   manual: boolean;
   /** Arqueros actuales de ese pago (para cambiarlos). */
   keepers: number[];
+  /** Equipo que le tocó (posición), 0 = sin equipo. */
+  team: number;
 }
 
-interface Team {
-  position: number;
-  name: string | null;
-  full_paid: boolean;
-}
+type Team = BadgeTeam & { full_paid: boolean };
 
 /** Lista de jugadores del partido (solo quien organiza): arqueros, jugadores a mano, sorteo y envío al grupo. */
 export function RosterCard({
@@ -38,6 +38,7 @@ export function RosterCard({
   reserved,
   text,
   editable,
+  showLineup,
 }: {
   eventId: string;
   eventName: string;
@@ -47,18 +48,21 @@ export function RosterCard({
   reserved: number;
   text: string;
   editable: boolean;
+  /** Quien organiza prendió «Armar equipos». */
+  showLineup: boolean;
 }) {
   const router = useRouter();
   const open = Math.max(0, capacity - reserved);
   const paid = players.filter((e) => e.paid).length;
-  const free = Math.max(0, open - players.length);
-  const blanks = open <= 30 ? free : 0;
+  const unpaid = players.filter((e) => e.unpaid).length;
+  const waiting = players.length - paid - unpaid;
+  const free = freeSpots(open, players);
+  const blanks = open <= 30 ? Math.max(0, open - players.length) : 0;
   const labeled = teams.map((t, i) => ({ ...t, label: teamLabel(t, i) }));
   const rivals = labeled.filter((t) => t.full_paid);
   const openTeams = labeled.filter((t) => !t.full_paid);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<RosterPlayer | null>(null);
-  const [drawn, setDrawn] = useState<RosterEntry[][] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,8 +82,19 @@ export function RosterCard({
     }
   }
 
-  const lineup = drawn && openTeams.map((t, i) => ({ label: t.label, players: drawn[i] ?? [] }));
-  const lineupMessage = lineup ? lineupText(eventName, lineup) : "";
+  async function confirmPaid(p: RosterPlayer) {
+    setBusy(`${p.regId}:${p.index}`);
+    setError(null);
+    try {
+      await api(`/api/panel/registrations/${p.regId}`, { method: "PATCH", json: { paid: true } });
+      toast(`${p.name.split(" ")[0]} ya está en la lista ✅`);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   return (
     <section className="surface space-y-4 p-5 sm:p-6" aria-labelledby="roster-title">
@@ -90,11 +105,12 @@ export function RosterCard({
           </h2>
           <p className="text-[15px] text-muted-fg">
             {paid} {paid === 1 ? "pagó" : "pagaron"}
-            {players.length > paid && ` · ${players.length - paid} por confirmar`} · {free} {free === 1 ? "cupo libre" : "cupos libres"}
+            {waiting > 0 && ` · ${waiting} por confirmar`}
+            {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`} · {free} {free === 1 ? "cupo libre" : "cupos libres"}
           </p>
         </div>
         <p className="font-display text-2xl font-extrabold tabular">
-          {players.length}/{open}
+          {players.length - unpaid}/{open}
         </p>
       </div>
 
@@ -102,12 +118,12 @@ export function RosterCard({
 
       <ol className="grid gap-1.5 sm:grid-cols-2">
         {players.map((p, i) => (
-          <li key={`${p.regId}:${p.index}`} className={cn("flex min-h-11 min-w-0 items-center gap-1.5 rounded-xl py-1 pl-3 pr-1 text-[15px]", p.paid ? "bg-primary-soft" : "bg-warn-soft")}>
+          <li key={`${p.regId}:${p.index}`} className={cn("flex min-h-11 min-w-0 items-center gap-1.5 rounded-xl py-1 pl-3 pr-1 text-[15px]", p.paid ? "bg-primary-soft" : p.unpaid ? "flex-wrap border-2 border-dashed border-warn/50" : "bg-warn-soft")}>
             <span className="w-6 shrink-0 text-right font-bold tabular text-muted-fg">{i + 1}.</span>
             <span className="min-w-0 flex-1 truncate font-semibold">
               {p.name}
               {p.by && <span className="font-normal text-muted-fg"> · inv. {p.by}</span>}
-              {p.manual && <span className="font-normal text-muted-fg"> · a mano</span>}
+              {p.manual && !p.unpaid && <span className="font-normal text-muted-fg"> · a mano</span>}
             </span>
             {editable ? (
               <button
@@ -125,8 +141,18 @@ export function RosterCard({
             ) : (
               p.keeper && <span aria-label="Arquero">🧤</span>
             )}
-            {p.paid ? <CheckCircle2 className="size-4.5 shrink-0 text-ok" aria-label="Pagó" /> : <Clock className="size-4.5 shrink-0 text-warn" aria-label="Por confirmar" />}
-            {editable && p.manual && (
+            {p.paid ? <CheckCircle2 className="size-4.5 shrink-0 text-ok" aria-label="Pagó" /> : p.unpaid ? <span className="shrink-0 pr-2 text-xs font-bold text-warn">Falta pagar</span> : <Clock className="size-4.5 shrink-0 text-warn" aria-label="Por confirmar" />}
+            {editable && p.unpaid && (
+              <span className="grid w-full grid-cols-2 gap-2 pb-1 pr-2">
+                <Button size="sm" className="h-10" loading={busy === `${p.regId}:${p.index}`} onClick={() => confirmPaid(p)}>
+                  <Banknote className="size-4" aria-hidden /> Ya pagó
+                </Button>
+                <Button size="sm" variant="danger" className="h-10" onClick={() => setRemoving(p)}>
+                  <Trash2 className="size-4" aria-hidden /> Sacar
+                </Button>
+              </span>
+            )}
+            {editable && p.manual && !p.unpaid && (
               <button
                 type="button"
                 onClick={() => setRemoving(p)}
@@ -151,7 +177,7 @@ export function RosterCard({
           <span className="font-display text-xl font-extrabold" aria-hidden>
             🆚
           </span>
-          <Shield className="size-5 shrink-0" aria-hidden />
+          <TeamBadge team={{ ...t, name: t.label }} className="size-10" />
           <p className="min-w-0">
             <span className="block truncate font-display text-lg font-extrabold uppercase">{t.label}</span>
             <span className="text-sm font-semibold">Pagó completo · {Math.floor(capacity / Math.max(teams.length, 1))} cupos reservados</span>
@@ -159,60 +185,33 @@ export function RosterCard({
         </div>
       ))}
 
-      <div className="flex flex-wrap gap-2">
-        {editable && free > 0 && (
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <UserPlus className="size-4" aria-hidden /> Agregar jugador
-          </Button>
-        )}
-        <a href={whatsappLink(text)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm", "bg-[#0b5d3b] text-white hover:bg-[#0e7049]")}>
-          <MessageCircle className="size-4" aria-hidden /> Enviar lista por WhatsApp
-        </a>
-        <CopyLinkButton url={text} label="Copiar lista" icon={Copy} />
-        {openTeams.length >= 2 && players.length >= openTeams.length && (
-          <Button size="sm" variant="outline" onClick={() => setDrawn(drawTeams(players, openTeams.length))}>
-            <Shuffle className="size-4" aria-hidden /> Sortear equipos
-          </Button>
-        )}
-      </div>
-      {editable && <p className="text-sm text-muted-fg">Toca 🧤 para marcar o quitar al arquero. «Agregar jugador» es para quien te pagó directo (efectivo o por fuera).</p>}
-
-      {lineup && (
-        <div className="space-y-3 rounded-2xl border-2 border-dashed border-primary/40 p-4">
-          <p className="flex flex-wrap items-center gap-2 font-bold">
-            <Shuffle className="size-4" aria-hidden /> Equipos sorteados
-            <span className="text-sm font-normal text-muted-fg">(un arquero por equipo si hay)</span>
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {lineup.map((t) => (
-              <div key={t.label} className="rounded-xl bg-muted p-3">
-                <p className="mb-1.5 font-display font-extrabold uppercase">{t.label}</p>
-                <ol className="space-y-0.5 text-[15px]">
-                  {t.players.map((p, i) => (
-                    <li key={i}>
-                      {i + 1}. {p.name} {p.keeper && "🧤"}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setDrawn(drawTeams(players, openTeams.length))}>
-              <Shuffle className="size-4" aria-hidden /> Volver a sortear
-            </Button>
-            <a href={whatsappLink(lineupMessage)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm", "bg-[#0b5d3b] text-white hover:bg-[#0e7049]")}>
-              <MessageCircle className="size-4" aria-hidden /> Enviar equipos
-            </a>
-            <CopyLinkButton url={lineupMessage} label="Copiar equipos" icon={Copy} />
-          </div>
-        </div>
+      {unpaid > 0 && editable && (
+        <Alert tone="warn">**Prioridad para quien paga:** los que faltan pagar no ocupan cupo. Cuando te paguen, toca «Ya pagó».</Alert>
       )}
+
+      <div className="grid grid-cols-2 gap-2.5">
+        {editable && (
+          <button type="button" className={actionClasses()} onClick={() => setAdding(true)}>
+            <ActionBody icon={UserPlus} tone="sky" label="Agregar jugador" help="Te pagó directo o aún no paga" />
+          </button>
+        )}
+        <a href={whatsappLink(text)} target="_blank" rel="noreferrer" className={actionClasses()}>
+          <ActionBody icon={MessageCircle} label="Enviar lista" help="Al grupo de WhatsApp" />
+        </a>
+      </div>
+      <CopyLinkButton url={text} label="Copiar lista" icon={Copy} />
+      {editable && (
+        <p className="text-sm text-muted-fg">
+          <Rich text="Toca **🧤** para marcar o quitar al **arquero**. «Agregar jugador» es para quien **te pagó directo** (efectivo o por fuera) o **todavía no paga**." />
+        </p>
+      )}
+
+      {showLineup && openTeams.length >= 2 && players.length > 0 && <LineupBoard eventId={eventId} eventName={eventName} players={players} teams={openTeams} />}
 
       {adding && <AddPlayersDialog eventId={eventId} free={free} onClose={() => setAdding(false)} />}
       {removing && (
         <ConfirmDialog
-          steps={[{ title: `¿Quitar a ${removing.name}?`, body: "Su cupo queda libre otra vez.", confirm: "Quitar" }]}
+          steps={[{ title: `¿Quitar a ${removing.name}?`, body: removing.unpaid ? "Sale de la lista. Puedes volver a agregarlo cuando quieras." : "Su cupo queda libre otra vez.", confirm: "Quitar" }]}
           danger
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
@@ -227,9 +226,10 @@ export function RosterCard({
   );
 }
 
-/** Agrega uno o varios jugadores que le pagaron directo a quien organiza. */
+/** Agrega uno o varios jugadores: ya pagaron directo, o todavía no pagan. */
 function AddPlayersDialog({ eventId, free, onClose }: { eventId: string; free: number; onClose: () => void }) {
   const router = useRouter();
+  const [paid, setPaid] = useState(free > 0);
   const [rows, setRows] = useState([{ name: "", keeper: false }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -242,7 +242,7 @@ function AddPlayersDialog({ eventId, free, onClose }: { eventId: string; free: n
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/panel/events/${eventId}/jugadores`, { json: { players: filled.map((r) => ({ name: r.name.trim(), keeper: r.keeper })) } });
+      await api(`/api/panel/events/${eventId}/jugadores`, { json: { paid, players: filled.map((r) => ({ name: r.name.trim(), keeper: r.keeper })) } });
       toast(filled.length === 1 ? `${filled[0]!.name.trim().split(" ")[0]} agregado` : `${filled.length} jugadores agregados`);
       onClose();
       router.refresh();
@@ -255,8 +255,29 @@ function AddPlayersDialog({ eventId, free, onClose }: { eventId: string; free: n
   return (
     <Dialog title="Agregar jugador" onClose={onClose}>
       <form onSubmit={save} className="space-y-3">
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Ya pagó?">
+          {(
+            [
+              [true, "✅ Ya me pagó", "Entra con su cupo"],
+              [false, "💸 Aún no paga", "No ocupa cupo"],
+            ] as const
+          ).map(([value, label, help]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={paid === value}
+              disabled={value && free < 1}
+              onClick={() => setPaid(value)}
+              className={cn("rounded-2xl border-2 p-3 text-left transition disabled:opacity-50", paid === value ? (value ? "border-primary bg-primary-soft" : "border-warn bg-warn-soft") : "hover:border-border-strong")}
+            >
+              <span className="block font-bold">{label}</span>
+              <span className="text-sm text-muted-fg">{help}</span>
+            </button>
+          ))}
+        </div>
         <p className="text-sm text-muted-fg">
-          Para quien te pagó directo (efectivo o por fuera). Entra a la lista como pagado. Quedan {free} {free === 1 ? "cupo" : "cupos"}.
+          <Rich text={paid ? `Pagó en efectivo o por fuera. ${free === 1 ? "Queda **1 cupo**" : `Quedan **${free} cupos**`}.` : "Queda anotado, pero **quien paga tiene prioridad**. Si no paga, lo sacas con un toque."} />
         </p>
         {rows.map((r, i) => (
           <div key={i} className="flex items-center gap-2">
@@ -264,7 +285,7 @@ function AddPlayersDialog({ eventId, free, onClose }: { eventId: string; free: n
             <KeeperToggle compact checked={r.keeper} onChange={() => update(i, { keeper: !r.keeper })} label={`Jugador ${i + 1} es arquero`} />
           </div>
         ))}
-        {rows.length < Math.min(free, 30) && (
+        {rows.length < (paid ? Math.min(free, 30) : 30) && (
           <Button variant="ghost" size="sm" onClick={() => setRows((r) => [...r, { name: "", keeper: false }])}>
             <Plus className="size-4" aria-hidden /> Otro jugador
           </Button>

@@ -64,7 +64,7 @@ export default function HomePage() {
               Así funciona
             </h2>
             <p className="mt-2 text-lg text-muted-fg">
-              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque **no cobra ni toca la plata** de nadie." />
+              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque Deportes **no cobra ni toca la plata** de nadie." />
             </p>
             <ol className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
@@ -155,12 +155,12 @@ function FieldLines() {
         <rect x="520" y="120" width="70" height="160" />
       </svg>
       {[
-        { left: "6%", top: "18%", size: "text-2xl", delay: "0s" },
-        { left: "88%", top: "12%", size: "text-xl", delay: "1.5s" },
-        { left: "46%", top: "82%", size: "text-3xl", delay: "3s" },
+        { emoji: "⚽", left: "6%", top: "18%", size: "text-2xl", delay: "0s" },
+        { emoji: "🏀", left: "88%", top: "12%", size: "text-2xl", delay: "1.5s" },
+        { emoji: "🏐", left: "46%", top: "82%", size: "text-3xl", delay: "3s" },
       ].map((b) => (
         <span key={b.left} className={`absolute animate-float opacity-30 ${b.size}`} style={{ left: b.left, top: b.top, animationDelay: b.delay }}>
-          ⚽
+          {b.emoji}
         </span>
       ))}
     </div>

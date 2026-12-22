@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Clock4, Play, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
 import { ConfirmDialog } from "./dialog";
+import { Rich } from "./rich";
 import { toast } from "./toast";
 import { Alert, Button } from "./ui";
 
@@ -38,7 +39,7 @@ export function ScheduleControls({ tournamentId, delay, hasResults }: { tourname
         </h2>
         <span className={delay === 0 ? "rounded-full bg-ok-soft px-3 py-1 text-sm font-bold text-ok" : "rounded-full bg-warn-soft px-3 py-1 text-sm font-bold text-warn"}>{status}</span>
       </div>
-      <p className="text-sm text-muted-fg">Si un partido empieza tarde, pulsa «Empieza ahora» y todo el horario se ajusta solo. Los jugadores lo ven al instante.</p>
+      <p className="text-sm text-muted-fg"><Rich text="Si un partido empieza tarde, pulsa «Empieza ahora» y **todo el horario se ajusta solo**. Los jugadores lo ven al instante." /></p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" loading={busy} onClick={() => send({ startNow: true }, "Horario ajustado: el partido empieza ahora")}>
           <Play className="size-4" aria-hidden /> Empieza ahora

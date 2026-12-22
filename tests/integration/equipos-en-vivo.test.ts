@@ -6,7 +6,7 @@ import { renderMail, testOutbox } from "@/server/mail";
 import { notifyPaymentReviewed } from "@/server/notify";
 import { getSettings, grantOrganizer, updateSettings } from "@/server/plans";
 import { signInWithGoogle } from "@/server/organizers";
-import { addManualPlayers, eventRoster, listRegistrations, removeManualPlayer, reviewPayment, setKeepers } from "@/server/registrations";
+import { addManualPlayers, eventRoster, listRegistrations, removeManualPlayer, reviewPayment, updateRegistration } from "@/server/registrations";
 import { createTournament, getOwnedTournament, updateMatch, updateSchedule } from "@/server/tournaments";
 import { toLimaParts } from "@/lib/format";
 import { rosterEntries } from "@/lib/share-text";
@@ -18,7 +18,7 @@ const twoTeams = (second: { name: string | null; fullPaid: boolean }) => [{ name
 describe("equipos del versus", () => {
   it("por defecto hay 2 equipos sin nombre", async () => {
     const { event } = await makeEvent();
-    expect(await listEventTeams(event.id)).toEqual([
+    expect(await listEventTeams(event.id)).toMatchObject([
       { position: 1, name: null, full_paid: false },
       { position: 2, name: null, full_paid: false },
     ]);
@@ -86,17 +86,17 @@ describe("jugadores a mano y arqueros", () => {
     // Solo posiciones válidas para 3 cupos.
     expect((await registration(code))!.keepers).toEqual([0, 2]);
     const [r] = await listRegistrations(organizer.id, event.id);
-    await setKeepers(organizer.id, r!.id, { keepers: [1] });
+    await updateRegistration(organizer.id, r!.id, { keepers: [1] });
     expect(rosterEntries(await eventRoster(event.id)).map((e) => e.keeper)).toEqual([false, true, false]);
     const other = await makeOrganizer();
-    await expect(setKeepers(other.id, r!.id, { keepers: [] })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(updateRegistration(other.id, r!.id, { keepers: [] })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("la lista pública no trae correos, montos ni capturas", async () => {
     const { event } = await makeEvent();
     await pay(event.slug, { email: "jugador@correo.com" });
     const [row] = await eventRoster(event.id);
-    expect(Object.keys(row!).sort()).toEqual(["guest_names", "keepers", "payer_name", "spots", "status"]);
+    expect(Object.keys(row!).sort()).toEqual(["guest_names", "keepers", "payer_name", "spots", "status", "team_slots"]);
   });
 });
 

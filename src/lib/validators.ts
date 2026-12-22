@@ -74,6 +74,8 @@ const scheduleFields = {
 
 export const MODALITIES = ["F5", "F6", "F7", "F8", "F11"] as const;
 export const modalityLabel = (m: string) => `Fútbol ${m.slice(1)}`;
+/** Cupos que corresponden a la modalidad: fútbol 8 con 2 equipos → 16. null si no hay modalidad. */
+export const modalityCapacity = (m: string | null, teams: number) => (m ? Number(m.slice(1)) * teams : null);
 
 /** Sugerencias para autocompletar; se puede escribir otro distrito. */
 export const LIMA_DISTRICTS = [
@@ -86,7 +88,11 @@ export const LIMA_DISTRICTS = [
 
 export const MIN_EVENT_TEAMS = 2;
 export const MAX_EVENT_TEAMS = 8;
+export const MAX_EXTRAS = 8;
+export const MAX_EXTRA_LENGTH = 30;
 
+/** Equipo del que se copia el logo al reutilizar (debe ser de quien organiza). */
+const logoFrom = z.uuid().nullish().transform((v) => v ?? null);
 
 export const eventSchema = z
   .object({
@@ -111,14 +117,23 @@ export const eventSchema = z
     notes: optionalText(500, "La información extra"),
     hasDrone: z.boolean().default(false),
     hasPhotos: z.boolean().default(false),
+    /** Otras cosas que incluye: árbitro, chalecos, agua… */
+    extras: z
+      .array(text(2, MAX_EXTRA_LENGTH, "Lo que incluye"))
+      .max(MAX_EXTRAS, { error: `Máximo ${MAX_EXTRAS} opciones` })
+      .default([])
+      .transform((list) => list.filter((v, i) => list.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i)),
+    /** Funciones opcionales: marcador y equipos armados. */
+    showScore: z.boolean().default(false),
+    showLineup: z.boolean().default(false),
     /** Equipos del partido: el nombre es opcional y un equipo «completo» ya pagó por fuera. */
     teams: z
-      .array(z.object({ name: z.preprocess((v) => v ?? "", optionalText(40, "El nombre del equipo")), fullPaid: z.boolean().default(false) }))
+      .array(z.object({ name: z.preprocess((v) => v ?? "", optionalText(40, "El nombre del equipo")), fullPaid: z.boolean().default(false), logoFrom }))
       .min(MIN_EVENT_TEAMS, { error: `Mínimo ${MIN_EVENT_TEAMS} equipos` })
       .max(MAX_EVENT_TEAMS, { error: `Máximo ${MAX_EVENT_TEAMS} equipos` })
       .default([
-        { name: null, fullPaid: false },
-        { name: null, fullPaid: false },
+        { name: null, fullPaid: false, logoFrom: null },
+        { name: null, fullPaid: false, logoFrom: null },
       ]),
   })
   .refine((v) => v.startTime !== v.endTime, { path: ["endTime"], error: "La hora de fin debe ser distinta" })
@@ -138,6 +153,17 @@ export const playersPerTeam = (capacity: number, teams: number) => Math.max(1, M
 /** Cupos que ya están tomados por los equipos que pagaron completo. */
 export const reservedSpots = (capacity: number, teams: { fullPaid: boolean }[]) =>
   Math.min(capacity, playersPerTeam(capacity, teams.length) * teams.filter((t) => t.fullPaid).length);
+
+/** Prender o apagar funciones desde la página del versus. */
+export const eventOptionsSchema = z.object({ showScore: z.boolean().optional(), showLineup: z.boolean().optional() });
+export const eventScoreSchema = z.union([
+  z.object({ position: z.number().int().min(1).max(MAX_EVENT_TEAMS), delta: z.union([z.literal(1), z.literal(-1)]) }),
+  z.object({ reset: z.literal(true) }),
+]);
+/** Equipo de cada jugador, por pago. 0 = sin equipo. */
+export const lineupSchema = z.object({
+  lineup: z.array(z.object({ id: z.uuid(), teams: z.array(z.number().int().min(0).max(MAX_EVENT_TEAMS)).max(10) })).max(200),
+});
 
 export const eventStatusSchema = z.object({ action: z.enum(["close", "reopen", "cancel"]) });
 
@@ -171,8 +197,11 @@ const keepersList = z
 
 export const keepersSchema = z.object({ keepers: keepersList });
 
-/** Jugadores que quien organiza agrega a mano (le pagaron directo). */
+export const registrationUpdateSchema = z.union([z.object({ paid: z.literal(true) }), keepersSchema]);
+
+/** Jugadores que quien organiza agrega a mano. paid: false = todavía no paga (no ocupa cupo). */
 export const manualPlayersSchema = z.object({
+  paid: z.boolean().default(true),
   players: z
     .array(z.object({ name: text(2, 80, "El nombre"), keeper: z.boolean().default(false) }))
     .min(1, { error: "Escribe al menos un nombre" })
@@ -244,7 +273,7 @@ export const signUpSchema = z.object({ name: text(2, 80, "Tu nombre"), email, pa
 });
 export const resetSchema = z.object({ token: z.string().min(8).max(500), ref: z.string().max(1000).optional(), password: newPassword });
 
-// --- Planes de Al Toque -----------------------------------------------------------------------
+// --- Planes de Al Toque Deportes -----------------------------------------------------------------------
 
 export const PLANS = ["MONTH", "EVENT", "TOURNAMENT"] as const;
 export type Plan = (typeof PLANS)[number];
@@ -318,6 +347,8 @@ export const tournamentSchema = tournamentBase
       .min(2, { error: "Agrega al menos 2 equipos" })
       .max(MAX_TEAMS, { error: `Máximo ${MAX_TEAMS} equipos` })
       .refine((t) => new Set(t.map((n) => n.toLowerCase())).size === t.length, { error: "Hay equipos con el mismo nombre" }),
+    /** Al reutilizar: de qué equipo se copia cada logo, en el mismo orden. */
+    logosFrom: z.array(logoFrom).max(MAX_TEAMS).default([]),
   })
   .refine(differentTimes, sameTimeError);
 

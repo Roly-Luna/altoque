@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Camera, CalendarDays, MapPin, Megaphone, Navigation, Users, Video } from "lucide-react";
+import { CalendarDays, MapPin, Megaphone, Navigation, Sparkles, Users } from "lucide-react";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { EventExtras } from "@/components/event-extras";
+import { EventScoreboard } from "@/components/event-scoreboard";
+import { PhotoView } from "@/components/photo-view";
+import { isTournamentDay } from "@/lib/tournament";
 import { getPublicEvent, isOpenForPayments, listEventTeams } from "@/server/events";
 import { eventRoster } from "@/server/registrations";
 import { PlayersList } from "@/components/players-list";
@@ -34,25 +39,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const court = formatCourt(event.field_label, event.court_label);
   const location = [event.address, event.district].filter(Boolean).join(" · ");
 
-  const price = formatMoney(event.price_cents);
-
   return (
     <>
       <SiteHeader />
       <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-10 lg:py-10">
         <section className="stagger space-y-4">
           <div className="pitch overflow-hidden rounded-3xl">
-            {event.photo_v && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/foto/${event.id}?v=${event.photo_v}`} alt={`Vista de la cancha en ${event.venue}`} className="h-44 w-full object-cover sm:h-64" />
-            )}
+            {event.photo_v && <PhotoView src={`/api/foto/${event.id}?v=${event.photo_v}`} alt={`Vista de la cancha en ${event.venue}`} />}
             <div className="p-5 sm:p-7">
               <p className="text-sm font-semibold text-lime">Organiza {event.organizer_name}</p>
               <h1 className="mt-1 text-3xl font-extrabold text-balance sm:text-4xl">{event.name}</h1>
-              <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
-                <p>
-                  <span className="font-display text-3xl font-extrabold tabular">{price}</span> <span className="text-white/85">por persona</span>
-                </p>
+              <div className="mt-4 flex">
                 <p className="flex items-center gap-2 rounded-full bg-lime px-4 py-1.5 font-bold text-lime-fg">
                   <Users className="size-4" aria-hidden />
                   {free > 1 ? `Quedan ${free} cupos` : free === 1 ? "¡Queda 1 cupo!" : "Completo"}
@@ -62,6 +59,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
 
           <Progress value={event.taken} max={open} label={`${event.taken} de ${open} cupos ocupados`} />
+
+          <EventScoreboard teams={teams} showScore={event.show_score} />
+          {/* El día del partido el marcador se actualiza solo. */}
+          {event.show_score && isTournamentDay(event) && <AutoRefresh seconds={8} />}
 
           <ul className="surface divide-y">
             <li className="flex items-center gap-4 p-4">
@@ -87,18 +88,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </a>
               </div>
             </li>
-            {(event.has_drone || event.has_photos) && (
-              <li className="flex flex-wrap items-center gap-2 p-4">
-                {event.has_drone && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-soft px-3 py-1.5 text-sm font-bold text-violet">
-                    <Video className="size-4" aria-hidden /> Con dron
-                  </span>
-                )}
-                {event.has_photos && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-soft px-3 py-1.5 text-sm font-bold text-sky">
-                    <Camera className="size-4" aria-hidden /> Con fotos
-                  </span>
-                )}
+            {(event.has_drone || event.has_photos || event.extras.length > 0) && (
+              <li className="flex items-start gap-4 p-4">
+                <IconTile icon={Sparkles} tone="violet" />
+                <div className="min-w-0 space-y-2">
+                  <p className="font-bold">Incluye</p>
+                  <EventExtras drone={event.has_drone} photos={event.has_photos} extras={event.extras} />
+                </div>
               </li>
             )}
             {event.notes && (
@@ -109,7 +105,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             )}
           </ul>
           <div className="hidden lg:block">
-            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} />
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} />
           </div>
         </section>
 
@@ -139,7 +135,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             />
           )}
           <div className="lg:hidden">
-            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} />
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} />
           </div>
         </section>
       </main>

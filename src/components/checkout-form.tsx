@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock, Minus, Plus, Smartphone, Undo2 } from "lucide-react";
+import { Check, Lock, Minus, Plus, Smartphone } from "lucide-react";
 import { Alert, Button, Field, Input, cn } from "./ui";
 import { PayTo, type Payee } from "./pay-to";
 import { ReceiptField, useReceipt } from "./receipt-reader";
@@ -216,7 +216,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
             Paga <strong>{formatMoney(total)}</strong> al número de arriba{payee.qrUrl ? " o escanea el QR" : ""}.
           </PayLine>
           <PayLine n={3}>
-            <strong>Toma captura</strong> de la pantalla de «pago exitoso» y vuelve aquí.
+            <strong>Toma captura</strong> de la pantalla de <strong>«pago exitoso»</strong> y vuelve aquí.
           </PayLine>
         </ol>
       </Step>
@@ -227,10 +227,6 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
 
       <div className="surface space-y-4 p-4 sm:p-6">
         <ul className="space-y-2 text-sm">
-          <li className="flex items-start gap-2.5">
-            <Undo2 className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-            <strong>Si el partido se cancela, quien organiza te devuelve tu dinero.</strong>
-          </li>
           <li className="flex items-start gap-2.5">
             <Lock className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
             Tu captura y tu correo solo los ve quien organiza. En la lista sale tu nombre corto.

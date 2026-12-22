@@ -18,7 +18,7 @@ const BRAND = {
   PLIN: { label: "Plin", on: "border-[#0079a5] bg-[#0079a5] text-white", panel: "bg-[#0079a5]" },
 } as const;
 
-/** A quién y cuánto pagar. Lo usan los jugadores (al organizador) y los organizadores (a Al Toque). */
+/** A quién y cuánto pagar. Lo usan los jugadores (al organizador) y los organizadores (a Al Toque Deportes). */
 export function PayTo({ payee, total, method, onMethod }: { payee: Payee; total: number; method: PaymentMethod; onMethod: (m: PaymentMethod) => void }) {
   const [copied, setCopied] = useState(false);
   const phone = method === "YAPE" ? payee.yapePhone : payee.plinPhone;

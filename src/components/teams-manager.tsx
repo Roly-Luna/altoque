@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUp, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import type { TeamRow } from "@/server/tournaments";
 import { api, ApiError } from "@/lib/api";
-import { compressToFit } from "@/lib/receipt-image";
 import { ConfirmDialog, Dialog } from "./dialog";
+import { LogoPicker } from "./logo-editor";
 import { TeamBadge } from "./team-badge";
+import { usePreview } from "./use-preview";
 import { Alert, Button, Field, Input } from "./ui";
 
 /** Equipos del torneo: agregar, renombrar, logo opcional y quitar. */
@@ -38,6 +39,7 @@ export function TeamsManager({ tournamentId, teams, hasResults }: { tournamentId
           tournamentId={tournamentId}
           team={editing === "new" ? null : editing}
           canRemove={!hasResults && teams.length > 2}
+          nextPosition={Math.max(0, ...teams.map((t) => t.position)) + 1}
           onClose={() => setEditing(null)}
         />
       )}
@@ -45,10 +47,11 @@ export function TeamsManager({ tournamentId, teams, hasResults }: { tournamentId
   );
 }
 
-function TeamDialog({ tournamentId, team, canRemove, onClose }: { tournamentId: string; team: TeamRow | null; canRemove: boolean; onClose: () => void }) {
+function TeamDialog({ tournamentId, team, canRemove, nextPosition, onClose }: { tournamentId: string; team: TeamRow | null; nextPosition: number; canRemove: boolean; onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(team?.name ?? "");
-  const [file, setFile] = useState<File | null>(null);
+  const [logo, setLogo] = useState<Blob | null>(null);
+  const preview = usePreview(logo);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -66,7 +69,7 @@ function TeamDialog({ tournamentId, team, canRemove, onClose }: { tournamentId: 
     try {
       const form = new FormData();
       form.set("name", name);
-      if (file) form.set("logo", await compressToFit(file, 60_000, 256), "logo.jpg");
+      if (logo) form.set("logo", logo, "logo");
       else if (removeLogo) form.set("removeLogo", "true");
       if (team) await api(`/api/panel/teams/${team.id}`, { method: "PATCH", form });
       else await api(`/api/panel/tournaments/${tournamentId}/teams`, { form });
@@ -100,18 +103,17 @@ function TeamDialog({ tournamentId, team, canRemove, onClose }: { tournamentId: 
         <Field label="Nombre" htmlFor="team-name">
           <Input id="team-name" maxLength={40} required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          {team?.logo_v && !file && !removeLogo && <TeamBadge team={team} className="size-12" />}
-          <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border-strong px-4 font-bold hover:bg-primary-soft">
-            <ImageUp className="size-4" aria-hidden />
-            <span className="max-w-40 truncate">{file ? file.name : "Logo (opcional)"}</span>
-            <input type="file" accept="image/*" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          </label>
-          {team?.logo_v && !file && !removeLogo && (
-            <button type="button" className="underline" onClick={() => setRemoveLogo(true)}>
-              Quitar logo
-            </button>
-          )}
+        <div className="flex items-center gap-3">
+          <LogoPicker
+            team={{ id: team?.id ?? null, name, position: team?.position ?? nextPosition, logo_v: removeLogo ? null : (team?.logo_v ?? null) }}
+            preview={preview}
+            onChange={(blob) => (setLogo(blob), setRemoveLogo(false))}
+            onRemove={() => (setLogo(null), setRemoveLogo(true))}
+          />
+          <p className="text-sm text-muted-fg">
+            <strong className="block text-fg">Logo (opcional)</strong>
+            Tócalo para subir uno. Puedes quitarle el fondo y centrarlo.
+          </p>
         </div>
         {error && <Alert tone="bad">{error}</Alert>}
         <Button type="submit" className="w-full" loading={saving}>

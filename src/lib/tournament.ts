@@ -186,3 +186,12 @@ export function isTournamentDay(t: { starts_at: Date; ends_at: Date }, now = new
   const margin = 3 * 3600_000;
   return now.getTime() > t.starts_at.getTime() - margin && now.getTime() < t.ends_at.getTime() + margin;
 }
+
+/** Todos los partidos tienen resultado y ninguno está en juego. */
+export const isFinished = (matches: { home_goals: number | null; live?: boolean }[]) => matches.length > 0 && matches.every((m) => m.home_goals !== null && !m.live);
+
+/** Los dos primeros quedaron iguales en todo lo que ordena la tabla. */
+export function tiedForFirst(rows: StandingRow<unknown>[]): boolean {
+  const [a, b] = rows;
+  return !!a && !!b && a.points === b.points && a.goalsFor === b.goalsFor && a.goalsAgainst === b.goalsAgainst;
+}

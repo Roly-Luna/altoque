@@ -53,7 +53,7 @@ function Tracker({ approved }: { approved: boolean }) {
 // Estado del pago para el participante (sin cuenta): se accede con el código único del link.
 export default async function PaymentStatusPage({ params }: { params: Promise<{ code: string }> }) {
   const payment = await getPaymentByCode((await params).code);
-  if (!payment) notFound();
+  if (!payment || payment.status === "UNPAID") notFound();
 
   const view = {
     PENDING: {
@@ -154,7 +154,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
         )}
         {event && (
           <div className="mt-6">
-            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} highlight={players} />
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} highlight={players} />
           </div>
         )}
       </main>

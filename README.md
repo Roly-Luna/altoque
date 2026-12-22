@@ -1,4 +1,4 @@
-# Al Toque ⚽
+# Al Toque Deportes ⚽
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
@@ -51,6 +51,12 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 **Torneo en vivo.** «Empezar en vivo» pone el partido 0 – 0 y corre el horario para que empiece ahora; «+ Gol» y «−» actualizan el marcador y «Terminar partido» lo cierra (el partido en vivo no cuenta en la tabla hasta terminar). El día del torneo, la página pública muestra el partido en juego con minuto y tiempo restante, el próximo partido y un aviso «¡GOOOL!», y se actualiza sola. El horario se ajusta con «Empieza ahora», ±1 min, +5 min o «A tiempo», y «Reiniciar resultados» limpia las pruebas.
 
 **Prueba gratis.** La empresa elige en Ajustes cuántos días gratis tienen las cuentas nuevas (si no, `TRIAL_DAYS`) y puede aplicarlo a quienes están en prueba ahora. En Organizadores, «Ajustar» regala o quita días y regala pases.
+
+**Logos.** Se ponen al crear el torneo o versus, o después; en el propio celular se quita el fondo (opcional) y se centra. Sin logo, cada equipo recibe un escudo de forma y color distintos. Al terminar el último partido aparece el podio con una imagen para descargar.
+
+**Funciones extra del versus** (opcionales, se prenden al crear o después): «Armar equipos» (sorteo con un arquero por equipo, o mover a cada jugador) y «Anotar el marcador».
+
+**Jugadores que aún no pagan.** Quien organiza los anota sin ocupar cupo: la prioridad es de quien paga. Con «Ya pagó» reciben su cupo; si pagan por el link con el mismo nombre, el pago reemplaza la anotación.
 
 ## Planes y cuenta de la empresa
 
@@ -158,7 +164,7 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
    aws amplifygen3 var set SMTP_PORT 465 --env production
    aws amplifygen3 var set SMTP_USER <tu-correo> --env production
    aws amplifygen3 var set SMTP_PASS <contraseña-de-aplicación> --secret --env production
-   aws amplifygen3 var set MAIL_FROM "Al Toque <tu-correo>" --env production
+   aws amplifygen3 var set MAIL_FROM "Al Toque Deportes <tu-correo>" --env production
    ```
    ```bash
    # Lectura de capturas con IA (Adaption Labs). Sin esta clave se usa el OCR del navegador.
