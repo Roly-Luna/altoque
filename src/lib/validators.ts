@@ -165,7 +165,7 @@ export const lineupSchema = z.object({
   lineup: z.array(z.object({ id: z.uuid(), teams: z.array(z.number().int().min(0).max(MAX_EVENT_TEAMS)).max(10) })).max(200),
 });
 
-export const eventStatusSchema = z.object({ action: z.enum(["close", "reopen", "cancel"]) });
+export const eventStatusSchema = z.object({ action: z.enum(["close", "reopen"]) });
 
 // --- Pago del participante (sin cuenta) ----------------------------------------------
 

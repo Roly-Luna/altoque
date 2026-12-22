@@ -1,6 +1,5 @@
 import "server-only";
 import { query, queryOne, transaction, type Client } from "./db";
-import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
 import { trackAction } from "./metrics";
 import { eventSlug } from "./ids";
@@ -38,7 +37,7 @@ export interface EventRow {
   show_lineup: boolean;
   /** Cupos tomados por los equipos que pagaron completo por fuera. */
   reserved_spots: number;
-  status: "OPEN" | "CLOSED" | "CANCELED";
+  status: "OPEN" | "CLOSED";
   created_at: Date;
 }
 
@@ -246,21 +245,16 @@ export async function updateEvent(organizer: Organizer, eventId: string, input: 
 export async function changeEventStatus(organizer: Organizer, eventId: string, input: unknown) {
   const { action } = parse(eventStatusSchema, input);
   const event = await getOwnedEvent(organizer.id, eventId);
-  const next = { close: "CLOSED", reopen: "OPEN", cancel: "CANCELED" }[action];
-  if (event.status === "CANCELED") throw invalidState("El versus está cancelado.");
+  const next = { close: "CLOSED", reopen: "OPEN" }[action];
   if (action === "reopen" && event.starts_at <= new Date()) throw invalidState("El versus ya empezó; no se puede reabrir.");
   return (await queryOne<EventRow>(`UPDATE events AS e SET status = $2 WHERE e.id = $1 RETURNING ${COLUMNS}`, [eventId, next]))!;
 }
 
-/** Elimina un evento sin pagos. Con pagos solo se puede cancelar, para no perder el registro del dinero. */
+/** Borra el versus para siempre, con sus jugadores, pagos, capturas y foto (ON DELETE CASCADE). */
 export async function deleteEvent(organizerId: string, eventId: string) {
   await getOwnedEvent(organizerId, eventId);
   await transaction(async (client) => {
-    await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
-    const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 AND status <> 'UNPAID' LIMIT 1`, [eventId]);
-    if (paid.rowCount) throw invalidState("Este versus ya tiene pagos: no se puede eliminar, solo cancelar.");
-    const { rows } = await client.query<DeletedItem & { refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING name, venue, starts_at, ends_at, used_credit AND starts_at > now() AS refund`, [eventId]);
-    if (rows[0]) await rememberDeleted(client, organizerId, "EVENT", rows[0]);
+    const { rows } = await client.query<{ refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING used_credit AND starts_at > now() AS refund`, [eventId]);
     if (rows[0]?.refund) await refundPass(client, organizerId, "EVENT");
   });
 }

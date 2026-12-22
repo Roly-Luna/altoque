@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changeEventStatus, createEvent, deleteEvent, getOwnedEvent, listPublicEvents, setEventPhoto, updateEvent } from "@/server/events";
+import { changeEventStatus, createEvent, deleteEvent, getOwnedEvent, getPublicEvent, listPublicEvents, setEventPhoto, updateEvent } from "@/server/events";
+import { queryOne } from "@/server/db";
 import { financeReport, periodRange } from "@/server/finance";
 import { reviewPayment } from "@/server/registrations";
 import { toLimaParts } from "@/lib/format";
@@ -17,14 +18,14 @@ describe("versus", () => {
     expect((await updateEvent(organizer, event.id, futureInput({ fieldLabel: "" }))).field_label).toBeNull();
   });
 
-  it("solo se elimina sin pagos y por su dueño", async () => {
+  it("solo lo elimina su dueño, y se borra del todo aunque tenga pagos", async () => {
     const { organizer, event } = await makeEvent();
     await expect(deleteEvent((await makeOrganizer()).id, event.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await pay(event.slug);
-    await expect(deleteEvent(organizer.id, event.id)).rejects.toMatchObject({ code: "INVALID_STATE" });
-    const empty = await createEvent(organizer, futureInput());
-    await deleteEvent(organizer.id, empty.id);
-    await expect(getOwnedEvent(organizer.id, empty.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await deleteEvent(organizer.id, event.id);
+    await expect(getOwnedEvent(organizer.id, event.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await getPublicEvent(event.slug)).toBeNull();
+    expect(await queryOne(`SELECT 1 FROM registrations WHERE event_id = $1`, [event.id])).toBeNull();
   });
 
   it("el explorador filtra, calcula cupos y oculta cerrados y datos privados", async () => {

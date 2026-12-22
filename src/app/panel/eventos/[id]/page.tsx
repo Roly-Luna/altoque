@@ -28,7 +28,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const now = new Date();
   const finished = event.ends_at <= now;
   const started = event.starts_at <= now;
-  const badge = event.status === "CANCELED" ? "CANCELED" : finished ? "FINISHED" : event.status;
+  const badge = finished ? "FINISHED" : event.status;
   const url = await absoluteUrl(`/e/${event.slug}`);
   const place = [event.venue, formatCourt(event.field_label, event.court_label)].filter(Boolean).join(" · ");
   const shareText = announcementText({
@@ -66,7 +66,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     own.forEach((e, index) => players.push({ ...e, regId: r.id, index, manual: r.method === "MANUAL", keepers: r.keepers, team: e.team ?? 0 }));
   }
 
-  const live = !finished && event.status !== "CANCELED";
+  const live = !finished;
 
   return (
     <div className="space-y-6">
@@ -132,9 +132,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               hasPayments={registrations.some((r) => r.status !== "UNPAID")}
             />
           </div>
-          {event.status !== "CANCELED" && (
-            <EventTools eventId={event.id} showScore={event.show_score} showLineup={event.show_lineup} teams={teams.map((t, i) => ({ ...t, name: teamLabel(t, i), label: teamLabel(t, i) }))} />
-          )}
+          <EventTools eventId={event.id} showScore={event.show_score} showLineup={event.show_lineup} teams={teams.map((t, i) => ({ ...t, name: teamLabel(t, i), label: teamLabel(t, i) }))} />
         </div>
         <div className="min-w-0 space-y-6">
           <RegistrationsList

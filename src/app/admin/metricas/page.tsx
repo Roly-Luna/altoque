@@ -185,7 +185,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         }
       >
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel title="Locales más usados" note={`Versus y torneos creados en estos días, sin los cancelados.${d.venues.length > 10 ? ` Son ${d.venues.length} locales; estos son los 10 primeros.` : ""}`}>
+          <Panel title="Locales más usados" note={`Versus y torneos creados en estos días.${d.venues.length > 10 ? ` Son ${d.venues.length} locales; estos son los 10 primeros.` : ""}`}>
             {d.venues.length === 0 ? (
               <Missing>0 locales por ahora.</Missing>
             ) : (

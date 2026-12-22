@@ -7,13 +7,12 @@ import { formatShortDay, formatTimeRange } from "@/lib/format";
 import { DateTile } from "./event-row";
 import { ButtonLink, Progress, Select, cn } from "./ui";
 
-type State = "active" | "done" | "deleted";
+type State = "active" | "done";
 type Tone = "ok" | "warn" | "bad" | "muted";
 
 export interface BrowserItem {
   id: string;
-  /** Sin link: ya fue eliminado. */
-  href: string | null;
+  href: string;
   reuse: string | null;
   name: string;
   venue: string;
@@ -27,7 +26,6 @@ export interface BrowserItem {
 const GROUPS: { state: State; label: string }[] = [
   { state: "active", label: "Activos" },
   { state: "done", label: "Finalizados" },
-  { state: "deleted", label: "Eliminados" },
 ];
 const TAG: Record<Tone, string> = { ok: "bg-ok-soft text-ok", warn: "bg-warn-soft text-warn", bad: "bg-bad-soft text-bad", muted: "bg-muted text-muted-fg" };
 const PAGE = 6;
@@ -174,14 +172,10 @@ function Item({ item: i, list }: { item: BrowserItem; list: boolean }) {
   );
   const warn = i.tags.some((t) => t.tone === "warn");
   return (
-    <li className={cn("surface flex min-w-0 gap-3", list ? "items-center p-3 pl-4" : "h-full flex-col p-4", i.href ? "surface-link" : "border-dashed opacity-80 shadow-none", warn && "border-warn")}>
-      {i.href ? (
-        <Link href={i.href} className="flex min-w-0 flex-1">
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
+    <li className={cn("surface flex min-w-0 gap-3", list ? "items-center p-3 pl-4" : "h-full flex-col p-4", "surface-link", warn && "border-warn")}>
+      <Link href={i.href} className="flex min-w-0 flex-1">
+        {body}
+      </Link>
       {i.reuse && (
         <ButtonLink href={i.reuse} variant="outline" size="sm" className={list ? "shrink-0" : "self-start"}>
           <Repeat2 className="size-4" aria-hidden /> Reutilizar

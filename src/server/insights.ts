@@ -125,8 +125,7 @@ export async function insights(days: Days, now = new Date()) {
     queryOne<{ accounts: number; created: number; charged: number; paid: number; trial: number }>(
       `WITH c AS (
          SELECT o.trial_ends_at > $3 AS on_trial,
-                EXISTS (SELECT 1 FROM events e WHERE e.organizer_id = o.id)
-                  OR EXISTS (SELECT 1 FROM deleted_items d WHERE d.organizer_id = o.id AND d.kind = 'EVENT') AS created,
+                EXISTS (SELECT 1 FROM events e WHERE e.organizer_id = o.id) AS created,
                 EXISTS (SELECT 1 FROM registrations r WHERE r.organizer_id = o.id AND r.status = 'APPROVED') AS charged,
                 EXISTS (SELECT 1 FROM subscription_payments p WHERE p.organizer_id = o.id AND p.status = 'APPROVED') AS paid
            FROM organizers o WHERE o.created_at >= ${funnelFrom} AND o.created_at < $2)
@@ -153,7 +152,7 @@ export async function insights(days: Days, now = new Date()) {
               LEAST(100, round(100.0 * (e.reserved_spots + (SELECT sum(r.spots) FROM registrations r WHERE r.event_id = e.id AND r.status = 'APPROVED')) / e.capacity))::int AS filled
          FROM (SELECT event_id, sum(spots)::int AS players FROM registrations
                 WHERE status = 'APPROVED' AND created_at >= $1 AND created_at < $2 GROUP BY event_id) p
-         JOIN events e ON e.id = p.event_id AND e.status <> 'CANCELED' JOIN organizers o ON o.id = e.organizer_id
+         JOIN events e ON e.id = p.event_id JOIN organizers o ON o.id = e.organizer_id
         ORDER BY p.players DESC, filled DESC, e.starts_at DESC LIMIT 10`,
       bounds,
     ),
@@ -170,7 +169,7 @@ export async function insights(days: Days, now = new Date()) {
               COALESCE(sum(players), 0)::int AS players, max(created_at) AS last_at
          FROM (SELECT 'E' AS kind, e.venue, e.address, e.district, e.maps_url, e.field_label, e.court_label, e.created_at,
                       (SELECT sum(r.spots) FROM registrations r WHERE r.event_id = e.id AND r.status = 'APPROVED') AS players
-                 FROM events e WHERE e.created_at >= $1 AND e.created_at < $2 AND e.status <> 'CANCELED'
+                 FROM events e WHERE e.created_at >= $1 AND e.created_at < $2
                UNION ALL
                SELECT 'T', venue, address, district, maps_url, field_label, court_label, created_at, 0
                  FROM tournaments WHERE created_at >= $1 AND created_at < $2) x
@@ -216,7 +215,6 @@ export async function insights(days: Days, now = new Date()) {
          SELECT organizer_id, max(at) AS last_at, sum(n)::int AS created FROM (
            SELECT organizer_id, created_at AS at, 1 AS n FROM events
            UNION ALL SELECT organizer_id, created_at, 1 FROM tournaments
-           UNION ALL SELECT organizer_id, deleted_at, 1 FROM deleted_items
            UNION ALL SELECT organizer_id, reviewed_at, 0 FROM registrations WHERE reviewed_at IS NOT NULL) x GROUP BY 1),
        seen AS (SELECT organizer_id, max(day) AS day FROM organizer_activity GROUP BY 1),
        last AS (
@@ -304,7 +302,7 @@ export async function insights(days: Days, now = new Date()) {
     playerSteps,
     topEvents,
     topTournaments,
-    /** Locales de los versus (sin los cancelados) y torneos creados en el periodo. */
+    /** Locales de los versus y torneos creados en el periodo. */
     venues: venueUses(venueRows),
     repeated: {
       districts: by("district").map((r) => ({ label: r.district?.replace(/ (De|Del|Y)(?= )/g, (w) => w.toLowerCase()) ?? null, count: r.count })),

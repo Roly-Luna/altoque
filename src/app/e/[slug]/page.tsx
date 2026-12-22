@@ -110,9 +110,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </section>
 
         <section aria-label="Pagar mi cupo" className="min-w-0 space-y-6">
-          {event.status === "CANCELED" ? (
-            <Alert tone="bad">Este versus fue cancelado.</Alert>
-          ) : !receiving ? (
+          {!receiving ? (
             <Alert>Este versus ya no recibe pagos.</Alert>
           ) : open <= 0 ? (
             <Alert>Este partido ya tiene sus equipos completos.</Alert>

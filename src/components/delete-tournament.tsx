@@ -20,7 +20,7 @@ export function DeleteTournament({ id, name }: { id: string; name: string }) {
           danger
           onClose={() => setAsking(false)}
           steps={[
-            { title: "¿Eliminar el torneo?", body: `Se borrarán los equipos, partidos y resultados de «${name}», y su link dejará de funcionar. En «Eliminados» solo quedará su nombre, lugar y fecha.`, confirm: "Sí, quiero eliminarlo" },
+            { title: "¿Eliminar el torneo?", body: `Se borrarán los equipos, partidos y resultados de «${name}», y su link dejará de funcionar.`, confirm: "Sí, quiero eliminarlo" },
             { title: "¿Confirmas la eliminación?", body: `Esto no se puede deshacer. ¿Eliminar «${name}» definitivamente?`, confirm: "Eliminar definitivamente" },
           ]}
           onConfirm={async () => {
