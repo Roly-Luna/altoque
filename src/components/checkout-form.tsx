@@ -59,7 +59,18 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
   const [sending, setSending] = useState(false);
 
   const total = priceCents * spots;
-  const receipt = useReceipt(total, aiReader ? `/api/e/${slug}/captura` : undefined);
+  const reader = useReceipt(total, aiReader ? `/api/e/${slug}/captura` : undefined);
+  const receipt = {
+    ...reader,
+    pick: (file: File | null | undefined) => {
+      // Al elegir una captura se quita el aviso rojo de «falta la captura».
+      if (file) {
+        setErrors((e) => ({ ...e, file: "", operationNumber: "" }));
+        setFormError(null);
+      }
+      return reader.pick(file);
+    },
+  };
   // Métricas: cada paso se cuenta una sola vez por visita.
   const counted = useRef(new Set<string>());
   function countOnce(action: "empezo_pago" | "eligio_captura") {
@@ -179,7 +190,8 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
           <div>
             <p className="font-bold">{spots === 1 ? "Solo yo" : `Yo + ${spots - 1} invitado${spots > 2 ? "s" : ""}`}</p>
             <p className="text-sm text-muted-fg">
-              {formatMoney(priceCents)} × {spots} = <strong className="text-fg">{formatMoney(total)}</strong>
+              {spots > 1 && `${formatMoney(priceCents)} × ${spots} = `}
+              <strong className="whitespace-nowrap text-fg">{formatMoney(total)}</strong>
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -220,22 +232,11 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         )}
       </Step>
 
-      <Step n={2} title={<>Paga con <strong>tu</strong> app de {label}</>} done={!!receipt.file} active={current === 2}>
+      <Step n={2} title={`Paga con tu app de ${label}`} done={!!receipt.file} active={current === 2}>
         <PayTo payee={payee} total={total} method={method} onMethod={setMethod} />
-        <ol className="space-y-2.5 rounded-2xl bg-muted p-4 text-[0.95rem] leading-snug">
-          <PayLine n={1}>
-            Abre <strong>tu app de {label}</strong> en tu celular. <strong>No cierres esta página.</strong>
-          </PayLine>
-          <PayLine n={2}>
-            Paga <strong>{formatMoney(total)}</strong> al número de arriba{payee.qrUrl ? " o escanea el QR" : ""}.
-          </PayLine>
-          <PayLine n={3}>
-            <strong>Toma captura</strong> de la pantalla de <strong>«pago exitoso»</strong> y vuelve aquí.
-          </PayLine>
-        </ol>
       </Step>
 
-      <Step n={3} title="Sube la captura de tu pago" done={receipt.ready} active={current === 3}>
+      <Step n={3} title="Sube tu captura" done={receipt.ready} active={current === 3}>
         <ReceiptField receipt={receipt} total={total} error={errors.file || errors.operationNumber} mismatchHint="Revisa cuántos juegan o sube la captura correcta." />
       </Step>
 
@@ -243,7 +244,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2.5">
             <Lock className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
-            Tu captura y tu correo solo los ve quien organiza. En la lista sale tu nombre corto.
+            Solo quien organiza ve tu captura y tu correo.
           </li>
         </ul>
         <label className="flex cursor-pointer items-center gap-3 text-sm font-medium">
@@ -284,10 +285,10 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
           </div>
         )}
         <Button type="submit" size="lg" className={cn("w-full", current === 4 && !sending && "shine")} loading={sending} disabled={receipt.state === "reading"}>
-          {sending ? "Enviando…" : "Enviar captura y separar mi cupo"}
+          {sending ? "Enviando…" : "Separar mi cupo"}
         </Button>
         <p className="text-center text-sm text-muted-fg">
-          Quien organiza revisa tu captura y <strong className="text-fg">te confirma el cupo</strong>.
+          Tu cupo se confirma cuando revisen tu captura.
         </p>
       </div>
     </form>
@@ -327,15 +328,6 @@ function HowToPay({ holder }: { holder: string }) {
         ))}
       </ol>
     </div>
-  );
-}
-
-function PayLine({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <li className="flex items-start gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-fg text-xs font-extrabold text-bg">{n}</span>
-      <span>{children}</span>
-    </li>
   );
 }
 

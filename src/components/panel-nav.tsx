@@ -28,6 +28,7 @@ const MENUS: Record<"panel" | "admin", Item[]> = {
     { href: "/admin/metricas", label: "Métricas", icon: ChartColumn },
     { href: "/admin", label: "Pagos", icon: ShieldCheck, exact: true },
     { href: "/admin/organizadores", label: "Organizadores", short: "Cuentas", icon: Users },
+    { href: "/admin/versus", label: "Versus y torneos", short: "Versus", icon: CalendarDays },
     { href: "/admin/errores", label: "Errores", icon: Bug },
     { href: "/admin/ajustes", label: "Ajustes", icon: Settings },
   ],

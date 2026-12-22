@@ -20,7 +20,7 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
 | `/panel/plan` | Plan del organizador: estado, precios, pago con captura e historial. |
-| `/admin` | **Solo la empresa:** aprobar pagos de planes, ver organizadores (regalar o quitar días de prueba y pases), y definir Yape, Plin, QR, precios y días de prueba gratis. |
+| `/admin` | **Solo la empresa:** aprobar pagos de planes, ver organizadores (regalar o quitar días de prueba y pases, o eliminar la cuenta), eliminar cualquier versus o torneo (`/admin/versus`), y definir Yape, Plin, QR, precios y días de prueba gratis. |
 | `/precios`, `/ayuda` | Precios públicos y preguntas frecuentes. |
 | `/terminos`, `/privacidad` | Términos y condiciones, y política de privacidad (Ley N.º 29733). |
 

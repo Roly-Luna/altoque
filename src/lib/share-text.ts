@@ -61,10 +61,16 @@ export interface ShareTeam {
 /** Nombre para mostrar: los equipos sin nombre se numeran. */
 export const teamLabel = (t: { name: string | null }, i: number) => t.name?.trim() || `Equipo ${i + 1}`;
 
+/** Con dos equipos, "A vs. B". Con más no juegan todos a la vez: "A, B y C". */
+export function rivalsText(teams: { name: string | null }[]): string {
+  const names = teams.map(teamLabel);
+  return names.length <= 2 ? names.join(" vs. ") : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+}
+
 /** "🆚 Papis Galácticos FC vs. Equipo 2", solo si algún equipo tiene nombre. */
 function versusLine(teams: ShareTeam[] | undefined): string | null {
   if (!teams?.some((t) => t.name)) return null;
-  return `🆚 ${teams.map(teamLabel).join(" vs. ")}`;
+  return teams.length > 2 ? `🆚 ${teams.length} equipos: ${rivalsText(teams)}` : `🆚 ${rivalsText(teams)}`;
 }
 
 export interface AnnouncementInput {

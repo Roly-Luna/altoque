@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcementText, friendlyHours, lineupText, longDay, publicName, rosterEntries, rosterText, shoutDay, whatsappLink } from "@/lib/share-text";
+import { announcementText, friendlyHours, lineupText, longDay, publicName, rivalsText, rosterEntries, rosterText, shoutDay, whatsappLink } from "@/lib/share-text";
 import { drawTeams } from "@/lib/teams";
 
 const start = new Date("2026-12-18T20:00:00-05:00");
@@ -51,6 +51,8 @@ describe("mensajes para WhatsApp", () => {
   it("el anuncio muestra los equipos con nombre", () => {
     const text = announcementText({ name: "P", startsAt: start, endsAt: end, place: "C", priceCents: 1000, free: 7, url: "u", teams: [{ name: null, fullPaid: false }, { name: "Papis Galácticos FC", fullPaid: true }] });
     expect(text).toContain("🆚 Equipo 1 vs. Papis Galácticos FC");
+    // Con tres o más no se encadenan «vs.».
+    expect(rivalsText([{ name: "Shalom FC" }, { name: null }, { name: "Carlitos FC" }])).toBe("Shalom FC, Equipo 2 y Carlitos FC");
     expect(longDay(start)).toBe("Viernes 18 de diciembre");
   });
 

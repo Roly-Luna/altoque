@@ -8,7 +8,7 @@ import { cn } from "./ui";
  * Quiénes van al partido, para los jugadores. En público solo se muestra el nombre corto
  * («Carlos R.»): nada de correos, montos ni capturas.
  */
-export function PlayersList({ entries, teams, capacity, reserved, showLineup, highlight }: { entries: RosterEntry[]; teams: EventTeam[]; showLineup?: boolean; capacity: number; reserved: number; highlight?: string[] }) {
+export function PlayersList({ entries, teams, capacity, reserved, showLineup, highlight, ended }: { /** El partido ya se jugó: no se invita a inscribirse. */ ended?: boolean; entries: RosterEntry[]; teams: EventTeam[]; showLineup?: boolean; capacity: number; reserved: number; highlight?: string[] }) {
   const open = Math.max(0, capacity - reserved);
   const free = freeSpots(open, entries);
   const unpaid = entries.filter((e) => e.unpaid).length;
@@ -26,14 +26,16 @@ export function PlayersList({ entries, teams, capacity, reserved, showLineup, hi
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="players-title" className="flex items-center gap-2 text-xl font-bold">
-            <Users className="size-5" aria-hidden /> Quiénes van
+            <Users className="size-5" aria-hidden /> {ended ? "Quiénes fueron" : "Quiénes van"}
           </h2>
-          <p className="text-[15px] text-muted-fg">
-            {paid} {paid === 1 ? "confirmado" : "confirmados"}
-            {waiting > 0 && ` · ${waiting} por confirmar`}
-            {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`}
-            {open > 0 && ` · ${free === 0 ? "lista llena" : free === 1 ? "1 cupo libre" : `${free} cupos libres`}`}
-          </p>
+          {entries.length > 0 && (
+            <p className="text-[15px] text-muted-fg">
+              {paid} {paid === 1 ? "confirmado" : "confirmados"}
+              {waiting > 0 && ` · ${waiting} por confirmar`}
+              {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`}
+              {!ended && open > 0 && ` · ${free === 0 ? "lista llena" : free === 1 ? "1 cupo libre" : `${free} cupos libres`}`}
+            </p>
+          )}
         </div>
         <p className="font-display text-2xl font-extrabold tabular">
           {entries.length - unpaid}/{open}
@@ -41,7 +43,7 @@ export function PlayersList({ entries, teams, capacity, reserved, showLineup, hi
       </div>
 
       {entries.length === 0 ? (
-        <p className="rounded-2xl bg-muted px-4 py-5 text-center text-muted-fg">Todavía nadie se inscribe. ¡Sé el primero!</p>
+        <p className="rounded-2xl bg-muted px-4 py-5 text-center text-muted-fg">{ended ? "Nadie se inscribió por aquí." : "Todavía nadie se inscribe. ¡Sé el primero!"}</p>
       ) : (
         <ol className="grid gap-1.5 sm:grid-cols-2">
           {entries.map((e, i) => (

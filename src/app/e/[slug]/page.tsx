@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const event = await getPublicEvent((await params).slug);
-  if (!event) return { title: "Versus no encontrado" };
+  if (!event) return { title: "Partido finalizado" };
   return {
     title: event.name,
     description: `${formatDay(event.starts_at)} · ${event.venue} · ${formatMoney(event.price_cents)} por persona`,
@@ -35,6 +35,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const [roster, teams] = await Promise.all([eventRoster(event.id), listEventTeams(event.id)]);
   const open = event.capacity - event.reserved_spots;
   const free = Math.max(open - event.taken, 0);
+  const ended = event.ends_at <= new Date();
   const receiving = isOpenForPayments(event);
   const court = formatCourt(event.field_label, event.court_label);
   const location = [event.address, event.district].filter(Boolean).join(" · ");
@@ -52,13 +53,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <div className="mt-4 flex">
                 <p className="flex items-center gap-2 rounded-full bg-lime px-4 py-1.5 font-bold text-lime-fg">
                   <Users className="size-4" aria-hidden />
-                  {free > 1 ? `Quedan ${free} cupos` : free === 1 ? "¡Queda 1 cupo!" : "Completo"}
+                  {ended ? "Partido finalizado" : free > 1 ? `Quedan ${free} cupos` : free === 1 ? "¡Queda 1 cupo!" : "Completo"}
                 </p>
               </div>
             </div>
           </div>
 
-          <Progress value={event.taken} max={open} label={`${event.taken} de ${open} cupos ocupados`} />
+          {!ended && <Progress value={event.taken} max={open} label={`${event.taken} de ${open} cupos ocupados`} />}
 
           <EventScoreboard teams={teams} showScore={event.show_score} />
           {/* El día del partido el marcador se actualiza solo. */}
@@ -105,12 +106,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             )}
           </ul>
           <div className="hidden lg:block">
-            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} />
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} ended={ended} />
           </div>
         </section>
 
         <section aria-label="Pagar mi cupo" className="min-w-0 space-y-6">
-          {!receiving ? (
+          {ended ? (
+            <Alert>Este partido ya se jugó.</Alert>
+          ) : !receiving ? (
             <Alert>Este versus ya no recibe pagos.</Alert>
           ) : open <= 0 ? (
             <Alert>Este partido ya tiene sus equipos completos.</Alert>
@@ -133,7 +136,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             />
           )}
           <div className="lg:hidden">
-            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} />
+            <PlayersList entries={rosterEntries(roster)} teams={teams} capacity={event.capacity} reserved={event.reserved_spots} showLineup={event.show_lineup} ended={ended} />
           </div>
         </section>
       </main>
