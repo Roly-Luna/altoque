@@ -14,7 +14,7 @@ import { EventStatusActions } from "@/components/event-status-actions";
 import { RegistrationsList, type RegistrationItem } from "@/components/registrations-list";
 import { RosterCard, type RosterPlayer } from "@/components/roster-card";
 import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
-import { announcementText, rosterEntries, rosterText, teamLabel } from "@/lib/share-text";
+import { announcementText, rivalsText, rosterEntries, rosterText, teamLabel } from "@/lib/share-text";
 
 export default async function EventDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const organizer = await requireOrganizer();
@@ -85,7 +85,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           { icon: MapPin, tone: "sky", label: "Lugar", value: event.venue, detail: formatCourt(event.field_label, event.court_label) || undefined },
           { icon: Banknote, tone: "sky", label: "Precio", value: `${formatMoney(event.price_cents)} por persona` },
           ...(teams.some((t) => t.name || t.full_paid)
-            ? [{ icon: Shield, tone: "violet" as const, label: "Equipos", value: teams.map((t, i) => teamLabel(t, i)).join(" vs. "), detail: teams.some((t) => t.full_paid) ? `Pagó completo: ${teams.flatMap((t, i) => (t.full_paid ? [teamLabel(t, i)] : [])).join(", ")}` : undefined }]
+            ? [{ icon: Shield, tone: "violet" as const, label: "Equipos", value: rivalsText(teams), detail: teams.some((t) => t.full_paid) ? `Pagó completo: ${teams.flatMap((t, i) => (t.full_paid ? [teamLabel(t, i)] : [])).join(", ")}` : undefined }]
             : []),
           ...(event.has_drone || event.has_photos || event.extras.length
             ? [{ icon: Sparkles, tone: "violet" as const, label: "Incluye", value: <EventExtras drone={event.has_drone} photos={event.has_photos} extras={event.extras} /> }]

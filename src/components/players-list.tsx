@@ -28,12 +28,14 @@ export function PlayersList({ entries, teams, capacity, reserved, showLineup, hi
           <h2 id="players-title" className="flex items-center gap-2 text-xl font-bold">
             <Users className="size-5" aria-hidden /> Quiénes van
           </h2>
-          <p className="text-[15px] text-muted-fg">
-            {paid} {paid === 1 ? "confirmado" : "confirmados"}
-            {waiting > 0 && ` · ${waiting} por confirmar`}
-            {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`}
-            {open > 0 && ` · ${free === 0 ? "lista llena" : free === 1 ? "1 cupo libre" : `${free} cupos libres`}`}
-          </p>
+          {entries.length > 0 && (
+            <p className="text-[15px] text-muted-fg">
+              {paid} {paid === 1 ? "confirmado" : "confirmados"}
+              {waiting > 0 && ` · ${waiting} por confirmar`}
+              {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`}
+              {open > 0 && ` · ${free === 0 ? "lista llena" : free === 1 ? "1 cupo libre" : `${free} cupos libres`}`}
+            </p>
+          )}
         </div>
         <p className="font-display text-2xl font-extrabold tabular">
           {entries.length - unpaid}/{open}

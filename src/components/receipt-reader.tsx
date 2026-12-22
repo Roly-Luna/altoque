@@ -119,8 +119,8 @@ export function ReceiptField({ receipt: r, total, error, mismatchHint }: { recei
           </span>
         )}
         <span className="min-w-0">
-          <span className="block font-bold">{r.file ? "Cambiar captura" : "Elegir captura del pago"}</span>
-          <span className="text-sm text-muted-fg">Leemos el número de operación y el monto por ti.</span>
+          <span className="block font-bold">{r.file ? "Cambiar captura" : "Elegir captura"}</span>
+          <span className="text-sm text-muted-fg">Leemos el monto y la operación por ti.</span>
         </span>
         <input
           id="receipt"

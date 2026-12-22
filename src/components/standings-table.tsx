@@ -2,7 +2,9 @@ import type { MatchRow, TeamRow } from "@/server/tournaments";
 import { computeStandings } from "@/lib/tournament";
 import { TeamBadge } from "./team-badge";
 
+// Los puntos van primero: en el celular las últimas columnas quedan fuera de la pantalla.
 const COLUMNS = [
+  ["Pts", "Puntos"],
   ["PJ", "Partidos jugados"],
   ["G", "Ganados"],
   ["E", "Empatados"],
@@ -10,7 +12,6 @@ const COLUMNS = [
   ["GF", "Goles a favor"],
   ["GC", "Goles en contra"],
   ["DG", "Diferencia de goles"],
-  ["Pts", "Puntos"],
 ] as const;
 
 export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: MatchRow[] }) {
@@ -41,9 +42,10 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
                   <th scope="row" className="text-left">
                     <span className="flex items-center gap-2">
                       <TeamBadge team={r.team} className="size-7" />
-                      <span className="max-w-36 truncate sm:max-w-none">{r.team.name}</span>
+                      <span className="max-w-28 truncate sm:max-w-none">{r.team.name}</span>
                     </span>
                   </th>
+                  <td className="font-display text-base font-extrabold">{r.points}</td>
                   <td>{r.played}</td>
                   <td>{r.won}</td>
                   <td>{r.drawn}</td>
@@ -51,7 +53,6 @@ export function StandingsTable({ teams, matches }: { teams: TeamRow[]; matches: 
                   <td>{r.goalsFor}</td>
                   <td>{r.goalsAgainst}</td>
                   <td>{diff > 0 ? `+${diff}` : diff}</td>
-                  <td className="font-display text-base font-extrabold">{r.points}</td>
                 </tr>
               );
             })}
