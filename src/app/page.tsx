@@ -42,7 +42,7 @@ export default function HomePage() {
                 Tu pichanga llena y pagada, <span className="text-lime">al toque</span>
               </h1>
               <p className="mx-auto mt-5 max-w-lg text-lg text-white/90 text-pretty lg:mx-0">
-                Publica el partido, comparte un link y recibe los pagos en tu Yape o Plin. Se acabó perseguir al que no pagó.
+                Crea tu versus o torneo en minutos, comparte el link y recibe los pagos en tu Yape o Plin.
               </p>
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
                 <ButtonLink href="/ingresar?crear=1" variant="lime" size="lg" className="shine w-full sm:w-auto">
@@ -64,7 +64,7 @@ export default function HomePage() {
               Así funciona
             </h2>
             <p className="mt-2 text-lg text-muted-fg">
-              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque Fútbol **no cobra ni toca la plata** de nadie." />
+              Cuatro pasos y tu partido está listo. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque Fútbol **no cobra ni toca la plata** de nadie." />
             </p>
             <ol className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
@@ -156,8 +156,8 @@ function FieldLines() {
       </svg>
       {[
         { emoji: "⚽", left: "6%", top: "18%", size: "text-2xl", delay: "0s" },
-        { emoji: "🏀", left: "88%", top: "12%", size: "text-2xl", delay: "1.5s" },
-        { emoji: "🏐", left: "46%", top: "82%", size: "text-3xl", delay: "3s" },
+        { emoji: "⚽", left: "88%", top: "12%", size: "text-2xl", delay: "1.5s" },
+        { emoji: "⚽", left: "46%", top: "82%", size: "text-3xl", delay: "3s" },
       ].map((b) => (
         <span key={b.left} className={`absolute animate-float opacity-30 ${b.size}`} style={{ left: b.left, top: b.top, animationDelay: b.delay }}>
           {b.emoji}
