@@ -4,12 +4,15 @@ import { listOrganizers } from "@/server/plans";
 import { Button, EmptyState, Input, PageHeader, cn } from "@/components/ui";
 import { formatShortDay } from "@/lib/format";
 import { planStatus } from "@/lib/plan-status";
+import { AdminDelete } from "@/components/admin-delete";
+import { env } from "@/server/env";
 import { OrganizerActions } from "@/components/organizer-actions";
 
 export default async function OrganizersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requireOwner();
   const { q } = await searchParams;
   const search = typeof q === "string" ? q : "";
+  const owners = env().OWNER_EMAILS;
   const organizers = await listOrganizers(search);
   return (
     <div className="space-y-6">
@@ -53,6 +56,15 @@ export default async function OrganizersPage({ searchParams }: { searchParams: P
                   {label}
                 </span>
                 <OrganizerActions id={o.id} name={o.name} />
+                {!owners.includes(o.email) && (
+                  <AdminDelete
+                    url={`/api/admin/organizadores/${o.id}`}
+                    name={o.name}
+                    title="¿Eliminar la cuenta?"
+                    body={`Se borrará la cuenta de «${o.name}» (${o.email}) con ${o.events} versus, ${o.tournaments} torneos, sus jugadores y los pagos de sus planes. Si esa persona vuelve a entrar, empezará con una cuenta nueva.`}
+                    done="Cuenta eliminada"
+                  />
+                )}
               </li>
             );
           })}

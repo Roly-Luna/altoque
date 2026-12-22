@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock, Minus, Plus } from "lucide-react";
+import { Check, Lock, Minus, Plus, Smartphone } from "lucide-react";
 import { Alert, Button, Field, Input, cn } from "./ui";
 import { trackAction } from "./metrics-beacon";
 import { PayTo, type Payee } from "./pay-to";
@@ -160,6 +160,8 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
 
   return (
     <form onSubmit={submit} onChange={() => countOnce("empezo_pago")} noValidate className="stagger space-y-4">
+      <HowToPay holder={payee.holderName} />
+
       <Step n={1} title="Tus datos" done={person.success} active={current === 1}>
         <Field label="Nombre completo" htmlFor="fullName" error={errors.fullName}>
           <Input
@@ -230,10 +232,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         )}
       </Step>
 
-      <Step n={2} title={`Paga con tu ${label}`} done={!!receipt.file} active={current === 2}>
-        <p className="leading-snug">
-          <strong>Esta página no cobra.</strong> Abre tu app de {label}, paga y toma captura del «pago exitoso».
-        </p>
+      <Step n={2} title={`Paga con tu app de ${label}`} done={!!receipt.file} active={current === 2}>
         <PayTo payee={payee} total={total} method={method} onMethod={setMethod} />
       </Step>
 
@@ -293,6 +292,42 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
         </p>
       </div>
     </form>
+  );
+}
+
+/** Aviso de arriba: deja claro que aquí no se cobra, se paga desde el celular. */
+function HowToPay({ holder }: { holder: string }) {
+  const steps = [
+    ["✍️", "Pon tu nombre"],
+    ["📲", "Paga con tu Yape o Plin"],
+    ["📸", "Sube la captura"],
+  ] as const;
+  return (
+    <div className="surface overflow-hidden">
+      <div className="flex items-start gap-3 bg-lime/25 p-4 sm:p-5">
+        <span className="wiggle flex size-11 shrink-0 items-center justify-center rounded-2xl bg-lime text-lime-fg">
+          <Smartphone className="size-6" aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-xl font-extrabold leading-tight">¿Cómo separo mi cupo?</h2>
+          <p className="mt-1 leading-snug">
+            <strong>Esta página no cobra.</strong> Pagas desde <strong>tu Yape o Plin</strong>, directo a <strong>{holder}</strong>, y aquí solo <strong>subes la captura</strong>.
+          </p>
+        </div>
+      </div>
+      <ol className="grid grid-cols-3 divide-x text-center">
+        {steps.map(([emoji, text], i) => (
+          <li key={text} className="flex flex-col items-center gap-1 px-2 py-3">
+            <span className="animate-pop text-2xl" style={{ animationDelay: `${150 + i * 120}ms` }} aria-hidden>
+              {emoji}
+            </span>
+            <span className="text-sm font-bold leading-tight">
+              {i + 1}. {text}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
