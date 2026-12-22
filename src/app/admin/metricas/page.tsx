@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Banknote, CalendarDays, CircleCheck, Crown, Download, Eye, Mail, TriangleAlert, UserPlus, Users } from "lucide-react";
+import { Banknote, CalendarDays, CircleCheck, Crown, Download, Eye, Mail, MapPin, TriangleAlert, UserPlus, Users } from "lucide-react";
 import { requireOwner } from "@/server/session";
 import { insights, type Leaving } from "@/server/insights";
 import { GrowthChart, HourChart } from "@/components/column-chart";
 import { Bars, Cohorts, Funnel, HeatMap, MetricStat, Missing, Panel, Question, dayLabel, slotLabel } from "@/components/metrics";
 import { Alert, PageHeader, buttonClasses, cn } from "@/components/ui";
-import { formatMoney, formatShortDay, formatTime } from "@/lib/format";
+import { formatMoney, formatShortDay, formatTime, mapsLink } from "@/lib/format";
 import { MIN_SAMPLE, PERIODS, formatBytes, formatMinutes, parseDays, percentText, worstStep, type FunnelStep } from "@/lib/insights";
 
 const count = (n: number, one: string, many: string) => `${n.toLocaleString("es-PE")} ${n === 1 ? one : many}`;
@@ -32,6 +32,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const d = await insights(days);
   const { summary: s, repeated: rep } = d;
   const losses = [lossText("Organizadores", d.organizerSteps), lossText("Jugadores", d.playerSteps)].filter(Boolean);
+  const usedCourts = d.venues
+    .flatMap((v) => v.courts.map((c) => ({ key: `${v.key}|${c.key}`, label: `${c.label} · ${v.venue}`, value: c.count })))
+    .sort((a, b) => b.value - a.value);
+  const unlabeled = d.venues.reduce((sum, v) => sum + v.unlabeled, 0);
+  const topVenue = d.venues[0];
   const topSlot = rep.slots[0];
   const topDistrict = rep.districts.find((x) => x.label);
   const topPrice = rep.prices[0];
@@ -172,6 +177,48 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       </Question>
 
       <Question
+        title="¿Qué canchas se usan más?"
+        answer={
+          topVenue
+            ? `${topVenue.venue} va primero, con ${count(topVenue.uses, "uso", "usos")}${topVenue.courts[0] ? `. Ahí lo más usado es ${topVenue.courts[0].label}` : ""}.`
+            : "0 canchas usadas en estos días. Aparecerán cuando se cree un versus o un torneo."
+        }
+      >
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Panel title="Locales más usados" note={`Versus y torneos creados en estos días, sin los cancelados.${d.venues.length > 10 ? ` Son ${d.venues.length} locales; estos son los 10 primeros.` : ""}`}>
+            {d.venues.length === 0 ? (
+              <Missing>0 locales por ahora.</Missing>
+            ) : (
+              <ol className="divide-y">
+                {d.venues.slice(0, 10).map((v, n) => (
+                  <li key={v.key} className="flex items-start gap-3 py-3">
+                    <span className="w-5 shrink-0 text-right font-bold text-muted-fg tabular">{n + 1}</span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 font-bold wrap-anywhere">{v.venue}</p>
+                        <p className="shrink-0 text-sm font-bold">{count(v.uses, "uso", "usos")}</p>
+                      </div>
+                      {(v.address || v.district) && <p className="text-sm text-muted-fg wrap-anywhere">{[v.address, v.district].filter(Boolean).join(", ")}</p>}
+                      <p className="text-sm text-muted-fg">
+                        {count(v.events, "versus", "versus")} · {count(v.tournaments, "torneo", "torneos")} · {count(v.players, "inscrito", "inscritos")}
+                      </p>
+                      <a href={mapsLink(v)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-primary hover:underline">
+                        <MapPin className="size-4 shrink-0" aria-hidden /> {v.maps_url ? "Ver en Google Maps" : "Buscar en Google Maps"}
+                      </a>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+          <Panel title="Campos y canchas más usados" note="Por ejemplo, «2C» es el campo 2, cancha C. Sale de lo que escribe quien organiza.">
+            <Bars items={usedCourts.slice(0, 12)} empty="0 por ahora: nadie indicó campo o cancha en estos días." />
+            {unlabeled > 0 && <p className="text-sm text-muted-fg">{unlabeled === 1 ? "1 uso no indica campo ni cancha." : `${unlabeled} usos no indican campo ni cancha.`}</p>}
+          </Panel>
+        </div>
+      </Question>
+
+      <Question
         title="¿Quiénes usan la app?"
         answer={
           d.active.month > 0
@@ -242,23 +289,21 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       <Question
         title="¿De dónde vienen y con qué entran?"
         answer={
-          topSource && topDevice
+          topSource?.count && topDevice?.count
             ? `Lo más común es llegar por ${topSource.label === "Directo" ? "link directo" : topSource.label} (${percentText(topSource.count, sources)}) y entrar con ${topDevice.label.toLowerCase()} (${percentText(topDevice.count, devices)}).`
             : "Aún no hay visitas medidas en estos días."
         }
       >
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel title="De dónde llegan" note="«Directo» es quien escribe la dirección o abre un link que no dice su origen. WhatsApp cuenta los links enviados con el botón «WhatsApp»; los copiados a mano salen como «Directo».">
+          <Panel title="De dónde llegan" note="Cada visitante cuenta una vez al día. Con 0, nadie llegó por ahí. «Directo» es quien escribe la dirección o abre un link que no dice su origen. WhatsApp cuenta los links enviados con el botón «WhatsApp»; los copiados a mano salen como «Directo».">
             <Bars share items={d.sources.map((x) => ({ key: x.key, label: x.label, value: x.count }))} empty="Aún no hay visitas en estos días." />
           </Panel>
           <Panel title="Con qué entran">
             <Bars share items={d.devices.map((x) => ({ key: x.key, label: x.label, value: x.count }))} empty="Aún no hay visitas en estos días." />
-            {d.themes.length > 0 && (
-              <div className="space-y-3 border-t pt-3">
-                <p className="text-sm font-semibold">Fondo claro u oscuro</p>
-                <Bars share items={d.themes.map((x) => ({ key: x.key, label: x.label, value: x.count }))} empty="" />
-              </div>
-            )}
+            <div className="space-y-3 border-t pt-3">
+              <p className="text-sm font-semibold">Fondo claro u oscuro</p>
+              <Bars share items={d.themes.map((x) => ({ key: x.key, label: x.label, value: x.count }))} empty="" />
+            </div>
           </Panel>
           <Panel title="A qué hora entran" note="Hora de Lima. Sirve para saber cuándo publicar.">
             <HourChart hours={d.hours} />

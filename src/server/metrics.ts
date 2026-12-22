@@ -79,7 +79,7 @@ export async function trackAction(action: Action): Promise<void> {
 // --- Visitas -----------------------------------------------------------------------------------
 
 /** Buscadores, vistas previas de links y monitores. «Cubot» es una marca de celulares. */
-const BOTS = /(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp\/|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|axios|node|okhttp|go-http/i;
+const BOTS = /(?<!cu)bot|crawl|spider|slurp|preview|facebookexternalhit|facebookcatalog|meta-external|meta-webindexer|whatsapp\/|headless|lighthouse|pingdom|uptime|monitor|curl|wget|python|axios|node|okhttp|go-http/i;
 export const isBot = (ua: string) => ua.trim().length < 10 || BOTS.test(ua);
 
 export function deviceOf(ua: string): Device {

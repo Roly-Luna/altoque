@@ -5,6 +5,7 @@ import { PATCH as errorRoute } from "@/app/api/admin/errores/[id]/route";
 import { query, queryOne } from "@/server/db";
 import { insights, insightsCsv, listAppErrors, pendingErrors, resolveAppError } from "@/server/insights";
 import { createSessionToken } from "@/server/session";
+import { venueUses, type VenueRow } from "@/lib/venues";
 import { change, csvCell, formatMinutes, insightRange, parseDays, percentText, worstStep } from "@/lib/insights";
 
 // «Ahora» fijo: miércoles 16 de diciembre de 2026, 15:00 en Lima. 7 días = del 10 al 16; antes, del 3 al 9.
@@ -85,7 +86,7 @@ describe("métricas de la cuenta dueña", () => {
     expect(d.daily).toHaveLength(30);
     expect(Object.values(d.summary)).toEqual(Array(7).fill({ value: 0, before: 0, change: null }));
     expect([...d.organizerSteps, ...d.playerSteps].map((s) => s.value)).toEqual(Array(10).fill(0));
-    expect(d).toMatchObject({ measuredSince: null, topEvents: [], topTournaments: [], cohorts: [], topOrganizers: [], leaving: { total: 0, list: [] }, reviews: { total: 0, rejected: 0, medianMinutes: null } });
+    expect(d).toMatchObject({ measuredSince: null, topEvents: [], topTournaments: [], venues: [], cohorts: [], topOrganizers: [], leaving: { total: 0, list: [] }, reviews: { total: 0, rejected: 0, medianMinutes: null } });
     expect(d.active).toEqual({ today: 0, week: 0, month: 0, total: 0, since: null });
     expect(d.storage.database).toBeGreaterThan(0);
     expect(JSON.stringify(d)).not.toContain("NaN");
@@ -183,6 +184,44 @@ describe("métricas de la cuenta dueña", () => {
     expect(repeated.slots).toEqual([{ dow: 4, hour: 20, count: 3 }, { dow: 5, hour: 23, count: 1 }]);
   });
 
+  it("canchas más usadas: junta el mismo local, con su mapa y sus campos", async () => {
+    const o = await organizer("12-01");
+    const used = async (day: string, venue: string, field: string | null, court: string | null, opts: { district?: string; maps?: string; status?: string } = {}) => {
+      const id = await event(o.id, day, { district: opts.district, status: opts.status });
+      await query(`UPDATE events SET venue = $2, field_label = $3, court_label = $4, maps_url = $5 WHERE id = $1`, [id, venue, field, court, opts.maps ?? null]);
+      return id;
+    };
+    const first = await used("12-10", "La Canchita", "2", "C", { district: "Surco", maps: "https://maps.app.goo.gl/viejo" });
+    await used("12-11", "la  cánchita ", "Campo 2", "c", { maps: "https://maps.app.goo.gl/nuevo" });
+    await used("12-12", "La Canchita", "4", "A", { district: "surco" });
+    await used("12-12", "La Canchita", null, null, { district: "Surco" });
+    await used("12-13", "El Golazo", "2", "4");
+    await used("12-13", "El Golazo", "2", "C", { status: "CANCELED" }); // cancelado: no se usó
+    await used("12-09", "El Golazo", "2", "C"); // antes del periodo
+    await paid(o.id, first, "12-10", { spots: 3 });
+    await paid(o.id, first, "12-10", { spots: 2, status: "PENDING" });
+    await query(
+      `INSERT INTO tournaments (organizer_id, slug, name, venue, field_label, court_label, starts_at, ends_at, created_at)
+       VALUES ($1, 'copa-canchas', 'Copa', 'La Canchita', '2', 'C', $2::timestamptz, $2::timestamptz + interval '3 hours', $3)`,
+      [o.id, at("12-20"), at("12-14")],
+    );
+    const d = await insights(7, NOW);
+    expect(d.venues.map(({ venue, maps_url, events, tournaments, uses, players, unlabeled, courts }) => ({ venue, maps_url, events, tournaments, uses, players, unlabeled, courts: courts.map((c) => [c.label, c.count]) }))).toEqual([
+      { venue: "La Canchita", maps_url: "https://maps.app.goo.gl/nuevo", events: 4, tournaments: 1, uses: 5, players: 3, unlabeled: 1, courts: [["2C", 3], ["4A", 1]] },
+      { venue: "El Golazo", maps_url: null, events: 1, tournaments: 0, uses: 1, players: 0, unlabeled: 0, courts: [["Campo 2, Cancha 4", 1]] },
+    ]);
+    const csv = insightsCsv(d);
+    expect(csv).toContain("La Canchita,,Surco,https://maps.app.goo.gl/nuevo,4,1,3");
+    expect(csv).toContain("La Canchita,2C,3");
+    expect(csv).toContain("De dónde vienen,Facebook,0");
+  });
+
+  it("dos locales con el mismo nombre en distritos distintos no se juntan", () => {
+    const row = (district: string | null): VenueRow => ({ venue: "La 10", address: null, district, maps_url: null, field_label: null, court_label: null, events: 1, tournaments: 0, players: 0, last_at: at("12-10") });
+    expect(venueUses([row("Surco"), row("Lince"), row(null)])).toHaveLength(3);
+    expect(venueUses([row("Surco"), row(null)])).toMatchObject([{ uses: 2, district: "Surco" }]);
+  });
+
   it("activos, retención por semana y quienes se están yendo", async () => {
     // Semana del lunes 30 de noviembre: dos cuentas; una vuelve la semana +1 y las dos la +2 (la actual).
     const a = await organizer("11-30", { name: "Ana" });
@@ -229,8 +268,9 @@ describe("métricas de la cuenta dueña", () => {
     expect(d.reviews).toEqual({ total: 4, rejected: 1, medianMinutes: 20 });
     expect(d.loads).toEqual([{ key: "inicio", label: "Portada", ms: 2000, count: 4 }]);
     expect(d.hours[20]).toBe(7);
-    expect(d.sources).toEqual([]);
-    expect(d.devices).toEqual([{ key: "celular", label: "Celular", count: 1 }]);
+    // Lo que nadie usó sale en 0 y un nombre desconocido no se muestra.
+    expect(d.sources.map((s) => [s.label, s.count])).toEqual([["WhatsApp", 0], ["Instagram", 0], ["Facebook", 0], ["TikTok", 0], ["Google", 0], ["Directo", 0], ["Otros", 0]]);
+    expect(d.devices.map((s) => [s.label, s.count])).toEqual([["Celular", 1], ["Tablet", 0], ["Computadora", 0]]);
   });
 });
 
