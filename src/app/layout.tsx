@@ -6,8 +6,8 @@ import { Toaster } from "@/components/toast";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
-  title: { default: "Al Toque — pichangas con pago por Yape o Plin", template: "%s · Al Toque" },
-  description: "Organiza tu pichanga, comparte el link y recibe los pagos por Yape o Plin. Sin que tus jugadores creen cuenta.",
+  title: { default: "Al Toque Deportes — partidos y torneos con pago por Yape o Plin", template: "%s · Al Toque Deportes" },
+  description: "Organiza tu partido o torneo, comparte el link y recibe los pagos por Yape o Plin. Sin que tus jugadores creen cuenta.",
   icons: { icon: "/icon.svg" },
 };
 

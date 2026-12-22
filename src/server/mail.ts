@@ -42,7 +42,7 @@ export function renderMail(mail: Mail) {
     mail.details?.map(([k, v]) => `${k}: ${v}`).join("\n"),
     mail.list && [mail.list.title, ...mail.list.items.map((item, i) => `${i + 1}. ${item}`)].join("\n"),
     mail.action && `${mail.action.label}: ${mail.action.url}`,
-    "Al Toque",
+    "Al Toque Deportes",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -65,11 +65,11 @@ export function renderMail(mail: Mail) {
   const button = mail.action
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 6px"><tr><td style="background:#067a46;border-radius:999px"><a href="${escape(mail.action.url)}" style="display:inline-block;padding:14px 26px;color:#ffffff;font-size:16px;font-weight:800;text-decoration:none">${escape(mail.action.label)} →</a></td></tr></table>`
     : "";
-  const note = escape(mail.note ?? "Recibes este correo por un pago registrado en Al Toque.");
+  const note = escape(mail.note ?? "Recibes este correo por un pago registrado en Al Toque Deportes.");
   const html = `<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
 <body style="margin:0;background:#e9f3ec;${FONT};color:#0a2015">
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
-<div style="background:#067a46;border-radius:18px 18px 0 0;padding:18px 24px"><span style="font-size:20px;font-weight:800;color:#ffffff">⚽ Al Toque</span><span style="font-size:20px;font-weight:800;color:#c8f536">.</span></div>
+<div style="background:#067a46;border-radius:18px 18px 0 0;padding:18px 24px"><span style="font-size:20px;font-weight:800;color:#ffffff">⚽🏀🏐 Al Toque Deportes</span><span style="font-size:20px;font-weight:800;color:#c8f536">.</span></div>
 <div style="background:#ffffff;border-radius:0 0 18px 18px;padding:26px 24px">${title}${paragraphs}${details}${list}${button}</div>
 <p style="color:#476053;font-size:12px;line-height:1.5;margin:16px 6px">${note}</p></div></body></html>`;
   return { text, html };

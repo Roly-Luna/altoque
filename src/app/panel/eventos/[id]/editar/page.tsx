@@ -3,6 +3,7 @@ import { requireOrganizer } from "@/server/session";
 import { getOwnedEventWithStats, listEventTeams } from "@/server/events";
 import { isAppError } from "@/server/errors";
 import { EventForm } from "@/components/event-form";
+import { savedLogo } from "@/lib/team-draft";
 import { PageHeader } from "@/components/ui";
 import { centsToInput, toLimaParts } from "@/lib/format";
 
@@ -38,7 +39,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           notes: event.notes ?? "",
           hasDrone: event.has_drone,
           hasPhotos: event.has_photos,
-          teams: teams.map((t) => ({ name: t.name ?? "", fullPaid: t.full_paid })),
+          extras: event.extras,
+          showScore: event.show_score,
+          showLineup: event.show_lineup,
+          teams: teams.map((t) => ({ name: t.name ?? "", logo: null, saved: savedLogo(t), fullPaid: t.full_paid })),
         }}
       />
     </div>

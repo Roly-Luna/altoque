@@ -19,7 +19,7 @@ export default async function PricingPage() {
             <Gift className="size-4" aria-hidden /> Prueba gratis
           </p>
           <h1 className="mt-4 text-4xl font-extrabold text-balance sm:text-5xl">Prueba gratis. Después, tú eliges</h1>
-          <p className="mx-auto mt-3 max-w-xl text-lg text-muted-fg">Tus jugadores nunca pagan por usar Al Toque, y no cobramos comisión por sus inscripciones.</p>
+          <p className="mx-auto mt-3 max-w-xl text-lg text-muted-fg">Tus jugadores nunca pagan por usar Al Toque Deportes, y no cobramos comisión por sus inscripciones.</p>
         </header>
         <PlanCards
           prices={prices}

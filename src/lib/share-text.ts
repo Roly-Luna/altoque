@@ -73,6 +73,8 @@ export interface AnnouncementInput {
   notes?: string | null;
   hasDrone?: boolean;
   hasPhotos?: boolean;
+  /** Otras cosas que incluye. */
+  extras?: string[];
   teams?: ShareTeam[];
   free: number;
   url: string;
@@ -83,7 +85,7 @@ export interface AnnouncementInput {
  * así cada pago queda con su captura y entra solo a la lista.
  */
 export function announcementText(e: AnnouncementInput): string {
-  const extras = [e.hasDrone && "📹 Con dron", e.hasPhotos && "📸 Con fotos"].filter(Boolean).join(" · ");
+  const extras = [e.hasDrone && "📹 Con dron", e.hasPhotos && "📸 Con fotos", ...(e.extras ?? []).map((x) => `✨ ${x}`)].filter(Boolean).join(" · ");
   const notes = e.notes?.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
   const lines = [
     `⚽ *${e.name}*`,
@@ -108,6 +110,10 @@ export interface RosterEntry {
   name: string;
   /** Pagó y fue aprobado. */
   paid: boolean;
+  /** Anotado a mano y todavía no paga: no tiene cupo. */
+  unpaid?: boolean;
+  /** Equipo que le tocó (posición), 0 = sin equipo. */
+  team?: number;
   /** Juega de arquero. */
   keeper?: boolean;
   /** Nombre de quien lo inscribió, si es invitado. */
@@ -120,7 +126,14 @@ interface RosterSource {
   spots: number;
   status: string;
   keepers?: number[];
+  team_slots?: number[];
 }
+
+/** ✅ pagó · ⏳ por confirmar · 💸 falta pagar */
+export const entryMark = (e: RosterEntry) => (e.unpaid ? "💸" : e.paid ? "✅" : "⏳");
+
+/** Cupos que quedan para quien pague: quienes no pagan no ocupan cupo. */
+export const freeSpots = (open: number, entries: RosterEntry[]) => Math.max(0, open - entries.filter((e) => !e.unpaid).length);
 
 /** Jugadores en el orden en que pagaron: cada pago aporta a quien pagó y a sus invitados. */
 export function rosterEntries(registrations: RosterSource[]): RosterEntry[] {
@@ -128,12 +141,14 @@ export function rosterEntries(registrations: RosterSource[]): RosterEntry[] {
     .filter((r) => r.status !== "REJECTED")
     .flatMap((r) => {
       const paid = r.status === "APPROVED";
+      const unpaid = r.status === "UNPAID";
+      const team = (i: number) => r.team_slots?.[i] ?? 0;
       const keepers = new Set(r.keepers ?? []);
       const first = r.payer_name.split(" ")[0]!;
       const guests = Array.from({ length: Math.max(0, r.spots - 1) }, (_, i) => r.guest_names[i]?.trim() || `Invitado ${i + 1}`);
       return [
-        { name: r.payer_name, paid, keeper: keepers.has(0) },
-        ...guests.map((g, i) => ({ name: g, paid, keeper: keepers.has(i + 1), by: first })),
+        { name: r.payer_name, paid, unpaid, team: team(0), keeper: keepers.has(0) },
+        ...guests.map((g, i) => ({ name: g, paid, unpaid, team: team(i + 1), keeper: keepers.has(i + 1), by: first })),
       ];
     });
 }
@@ -158,17 +173,18 @@ export interface RosterInput {
   url: string;
 }
 
-const rosterLine = (e: RosterEntry, i: number) => `${i + 1}. ${e.name}${e.by ? ` (inv. ${e.by})` : ""} ${e.keeper ? "🧤" : ""}${e.paid ? "✅" : "⏳"}`;
+const rosterLine = (e: RosterEntry, i: number) => `${i + 1}. ${e.name}${e.by ? ` (inv. ${e.by})` : ""} ${e.keeper ? "🧤" : ""}${entryMark(e)}`;
 
 /** Lista numerada para el grupo, al estilo de las pichangas: confirmados, por confirmar, cupos libres y rivales. */
 export function rosterText(r: RosterInput): string {
   const open = Math.max(0, r.capacity - (r.reserved ?? 0));
   const paid = r.entries.filter((e) => e.paid).length;
-  const free = Math.max(0, open - r.entries.length);
+  const free = freeSpots(open, r.entries);
+  const unpaid = r.entries.filter((e) => e.unpaid).length;
   const rows = r.entries.map(rosterLine);
   // Los cupos libres se muestran numerados (como en los grupos) solo si la lista no es muy larga.
   if (open <= 30) for (let i = r.entries.length; i < open; i++) rows.push(`${i + 1}.`);
-  const pending = r.entries.length - paid;
+  const pending = r.entries.length - paid - unpaid;
   const rivals = (r.teams ?? []).map((t, i) => ({ ...t, label: teamLabel(t, i) })).filter((t) => t.fullPaid);
   return [
     `⚽ *${r.name}*`,
@@ -181,7 +197,7 @@ export function rosterText(r: RosterInput): string {
     ...rows,
     ...rivals.flatMap((t) => ["", "            🆚", "", `*${t.label.toUpperCase()}*`]),
     "",
-    `✅ Pagó (${paid})${pending ? ` · ⏳ Por confirmar (${pending})` : ""}${r.entries.some((e) => e.keeper) ? " · 🧤 Arquero" : ""}`,
+    `✅ Pagó (${paid})${pending ? ` · ⏳ Por confirmar (${pending})` : ""}${unpaid ? ` · 💸 Falta pagar (${unpaid})` : ""}${r.entries.some((e) => e.keeper) ? " · 🧤 Arquero" : ""}`,
     free > 0 ? `🔥 ${free === 1 ? "Queda 1 cupo" : `Quedan ${free} cupos`} 👉 ${r.url}` : "⛔ Lista llena",
   ]
     .filter((l) => l !== null)

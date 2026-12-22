@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Rich } from "./rich";
 import { Alert, IconTile, type Tone } from "./ui";
 
 /** Grupo de campos: en escritorio el título va a la izquierda y los campos a la derecha. */
@@ -24,7 +25,7 @@ export function FormError({ message }: { message: string }) {
   const fix = message.includes("«Mi plan»") ? { href: "/panel/plan", label: "Ver planes" } : message.includes("«Cobros»") ? { href: "/panel/cobros", label: "Ir a Cobros" } : null;
   return (
     <Alert tone="bad">
-      {message}{" "}
+      <Rich text={message} strong="font-extrabold" />{" "}
       {fix && (
         <Link href={fix.href} className="font-bold underline">
           {fix.label}

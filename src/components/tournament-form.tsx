@@ -9,6 +9,8 @@ import { MAX_TEAMS, planProblem, planTournament } from "@/lib/tournament";
 import { tournamentSchema, tournamentUpdateSchema } from "@/lib/validators";
 import { PlaceFields, type PlaceValues } from "./place-fields";
 import { FormError, FormSection } from "./form-section";
+import { emptyTeam, type TeamDraft } from "@/lib/team-draft";
+import { TeamField } from "./team-fields";
 import { toast } from "./toast";
 import { Alert, Button, Field, Input, cn } from "./ui";
 
@@ -18,7 +20,7 @@ export interface TournamentFormValues extends PlaceValues {
   /** "" = automático */
   matchMinutes: string;
   breakMinutes: string;
-  teams: string[];
+  teams: TeamDraft[];
 }
 
 /** Al crear se escriben los equipos; al editar (tournamentId) se gestionan en la página del torneo. */
@@ -31,7 +33,8 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
   const patch = (change: Partial<TournamentFormValues>) => setValues((v) => ({ ...v, ...change }));
   const set = (key: "name" | "matchMinutes" | "breakMinutes" | keyof PlaceValues) => (e: React.ChangeEvent<HTMLInputElement>) => patch({ [key]: e.target.value });
 
-  const teams = values.teams.map((t) => t.trim()).filter(Boolean);
+  const drafts = values.teams.filter((t) => t.name.trim());
+  const teams = drafts.map((t) => t.name.trim());
   const custom = values.matchMinutes !== "";
   let plan = null;
   if (values.startTime && values.endTime && values.startTime !== values.endTime) {
@@ -52,6 +55,7 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
     const body = {
       ...values,
       teams,
+      logosFrom: drafts.map((t) => (t.logo ? null : (t.saved?.id ?? null))),
       matchMinutes: custom ? Number(values.matchMinutes) : null,
       breakMinutes: values.breakMinutes === "" ? undefined : Number(values.breakMinutes),
     };
@@ -65,9 +69,21 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
     setSaving(true);
     try {
       const saved = tournamentId
-        ? await api<{ id: string }>(`/api/panel/tournaments/${tournamentId}`, { method: "PATCH", json: body })
-        : await api<{ id: string }>("/api/panel/tournaments", { json: body });
-      toast(tournamentId ? "Cambios guardados" : "¡Torneo creado!");
+        ? await api<{ id: string; teams?: string[] }>(`/api/panel/tournaments/${tournamentId}`, { method: "PATCH", json: body })
+        : await api<{ id: string; teams?: string[] }>("/api/panel/tournaments", { json: body });
+      // El torneo ya existe: si un logo falla no se pierde nada, se agrega después desde «Equipos».
+      const uploads = await Promise.allSettled(
+        drafts.map(async (t, i) => {
+          const id = saved.teams?.[i];
+          if (!t.logo || !id) return;
+          const form = new FormData();
+          form.set("name", t.name.trim());
+          form.set("logo", t.logo, "logo");
+          await api(`/api/panel/teams/${id}`, { method: "PATCH", form });
+        }),
+      );
+      const failed = uploads.filter((u) => u.status === "rejected").length;
+      toast(tournamentId ? "Cambios guardados" : failed ? "Torneo creado. Falta subir un logo: agrégalo en Equipos" : "¡Torneo creado!");
       router.push(`/panel/torneos/${saved.id}`);
       router.refresh();
     } catch (error) {
@@ -85,28 +101,28 @@ export function TournamentForm({ initial, tournamentId, teamCount }: { initial: 
         <FormSection icon={Users} title="Equipos">
           <ul className="grid gap-2 sm:grid-cols-2">
             {values.teams.map((team, i) => (
-              <li key={i} className="flex gap-2">
-                <Input
-                  aria-label={`Equipo ${i + 1}`}
+              <li key={i}>
+                <TeamField
+                  team={team}
+                  index={i}
                   placeholder={`Equipo ${i + 1}`}
-                  maxLength={40}
-                  value={team}
-                  onChange={(e) => patch({ teams: values.teams.map((t, j) => (j === i ? e.target.value : t)) })}
-                />
+                  onChange={(change) => setValues((v) => ({ ...v, teams: v.teams.map((t, j) => (j === i ? { ...t, ...change } : t)) }))}
+                >
                 {values.teams.length > 2 && (
                   <Button variant="ghost" className="px-3" aria-label={`Quitar equipo ${i + 1}`} onClick={() => patch({ teams: values.teams.filter((_, j) => j !== i) })}>
                     <X className="size-4" aria-hidden />
                   </Button>
                 )}
+                </TeamField>
               </li>
             ))}
           </ul>
           {teamError && <p className="text-sm text-bad">{teamError}</p>}
           <div className="flex items-center justify-between gap-3">
-            <Button variant="outline" size="sm" disabled={values.teams.length >= MAX_TEAMS} onClick={() => patch({ teams: [...values.teams, ""] })}>
+            <Button variant="outline" size="sm" disabled={values.teams.length >= MAX_TEAMS} onClick={() => patch({ teams: [...values.teams, emptyTeam()] })}>
               <Plus className="size-4" aria-hidden /> Agregar equipo
             </Button>
-            <span className="text-sm text-muted-fg">Los logos se agregan después.</span>
+            <span className="text-sm text-muted-fg">Toca el escudo para subir el logo (opcional).</span>
           </div>
         </FormSection>
       )}

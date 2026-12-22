@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import { AlertCircle, ArrowLeft, CheckCircle2, Info, Loader2, type LucideIcon } from "lucide-react";
+import { Rich } from "./rich";
 
 /** Une clases; si dos chocan (px-5 y px-0), gana la última. */
 export function cn(...classes: (string | false | null | undefined)[]) {
@@ -120,7 +121,7 @@ export function Alert({ tone = "info", children, className }: { tone?: "info" | 
   return (
     <div role={tone === "bad" ? "alert" : "status"} className={cn("flex animate-rise gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium", styles, className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0">{typeof children === "string" ? <Rich text={children} strong="font-extrabold" /> : children}</div>
     </div>
   );
 }
@@ -193,11 +194,70 @@ export function PageHeader({ title, text, back, children }: { title: ReactNode; 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold text-balance sm:text-3xl">{title}</h1>
-          {text && <div className="mt-1 max-w-2xl text-muted-fg">{text}</div>}
+          {text && <div className="mt-1 max-w-2xl text-muted-fg">{typeof text === "string" ? <Rich text={text} /> : text}</div>}
         </div>
         {children}
       </div>
     </header>
+  );
+}
+
+/** Botón grande de acción: ícono con color, qué hace y para qué sirve. */
+export const actionClasses = (danger?: boolean) =>
+  cn(
+    "surface surface-link flex w-full min-w-0 flex-col items-start gap-2 p-3 text-left sm:flex-row sm:items-center sm:gap-3 disabled:pointer-events-none disabled:opacity-50",
+    danger && "border-bad/30 hover:border-bad/60 hover:bg-bad-soft",
+  );
+
+export function ActionBody({ icon, tone, label, help }: { icon: LucideIcon; tone?: Tone; label: string; help: string }) {
+  return (
+    <>
+      <IconTile icon={icon} tone={tone} className="size-10 rounded-xl" />
+      <span className="min-w-0">
+        <span className={cn("block font-bold leading-tight", tone === "bad" && "text-bad")}>{label}</span>
+        <span className="block text-sm leading-tight text-muted-fg">{help}</span>
+      </span>
+    </>
+  );
+}
+
+/** Datos separados y con ícono: se entienden de un vistazo. */
+export function InfoGrid({ items, className }: { items: { icon: LucideIcon; tone?: Tone; label: string; value: ReactNode; detail?: ReactNode }[]; className?: string }) {
+  return (
+    <dl className={cn("stagger grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3", className)}>
+      {items.map((d) => (
+        <div key={d.label} className="surface flex items-center gap-3 p-3.5 text-fg">
+          <IconTile icon={d.icon} tone={d.tone} />
+          <div className="min-w-0">
+            <dt className="text-sm font-medium text-muted-fg">{d.label}</dt>
+            <dd className="font-bold leading-snug">{d.value}</dd>
+            {d.detail && <dd className="text-sm leading-snug text-muted-fg">{d.detail}</dd>}
+          </div>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Interruptor con explicación. */
+export function Switch({ checked, onChange, label, help, disabled }: { checked: boolean; onChange: (on: boolean) => void; label: ReactNode; help: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn("flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition disabled:opacity-60", checked ? "border-primary bg-primary-soft" : "hover:border-border-strong")}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">{label}</span>
+        <span className="block text-sm text-muted-fg">{help}</span>
+      </span>
+      <span aria-hidden className={cn("relative h-7 w-12 shrink-0 rounded-full transition", checked ? "bg-primary" : "bg-border-strong")}>
+        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
+      </span>
+    </button>
   );
 }
 

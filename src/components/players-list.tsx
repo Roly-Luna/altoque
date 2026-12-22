@@ -1,23 +1,24 @@
-import { CheckCircle2, Clock, Shield, Users } from "lucide-react";
-import { publicName, teamLabel, type RosterEntry } from "@/lib/share-text";
+import { CheckCircle2, Users } from "lucide-react";
+import type { EventTeam } from "@/server/events";
+import { freeSpots, publicName, teamLabel, type RosterEntry } from "@/lib/share-text";
+import { TeamBadge } from "./team-badge";
 import { cn } from "./ui";
-
-interface Team {
-  position: number;
-  name: string | null;
-  full_paid: boolean;
-}
 
 /**
  * Quiénes van al partido, para los jugadores. En público solo se muestra el nombre corto
  * («Carlos R.»): nada de correos, montos ni capturas.
  */
-export function PlayersList({ entries, teams, capacity, reserved, highlight }: { entries: RosterEntry[]; teams: Team[]; capacity: number; reserved: number; highlight?: string[] }) {
+export function PlayersList({ entries, teams, capacity, reserved, showLineup, highlight }: { entries: RosterEntry[]; teams: EventTeam[]; showLineup?: boolean; capacity: number; reserved: number; highlight?: string[] }) {
   const open = Math.max(0, capacity - reserved);
-  const free = Math.max(0, open - entries.length);
+  const free = freeSpots(open, entries);
+  const unpaid = entries.filter((e) => e.unpaid).length;
   const paid = entries.filter((e) => e.paid).length;
-  const rivals = teams.map((t, i) => ({ ...t, label: teamLabel(t, i) })).filter((t) => t.full_paid);
-  const named = teams.some((t) => t.name);
+  const waiting = entries.length - paid - unpaid;
+  const labeled = teams.map((t, i) => ({ ...t, name: teamLabel(t, i) }));
+  const rivals = labeled.filter((t) => t.full_paid);
+  // Equipos armados por quien organiza: se muestran solo si ya hay alguien en alguno.
+  const lineup = labeled.filter((t) => !t.full_paid).map((t) => ({ team: t, players: entries.filter((e) => e.team === t.position) }));
+  const armed = showLineup && lineup.some((t) => t.players.length > 0);
   const mine = new Set(highlight?.map((n) => n.trim().toLowerCase()));
 
   return (
@@ -29,25 +30,15 @@ export function PlayersList({ entries, teams, capacity, reserved, highlight }: {
           </h2>
           <p className="text-[15px] text-muted-fg">
             {paid} {paid === 1 ? "confirmado" : "confirmados"}
-            {entries.length > paid && ` · ${entries.length - paid} por confirmar`}
+            {waiting > 0 && ` · ${waiting} por confirmar`}
+            {unpaid > 0 && ` · ${unpaid} ${unpaid === 1 ? "falta" : "faltan"} pagar`}
             {open > 0 && ` · ${free === 0 ? "lista llena" : free === 1 ? "1 cupo libre" : `${free} cupos libres`}`}
           </p>
         </div>
         <p className="font-display text-2xl font-extrabold tabular">
-          {entries.length}/{open}
+          {entries.length - unpaid}/{open}
         </p>
       </div>
-
-      {named && teams.length > 0 && (
-        <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
-          {teams.map((t, i) => (
-            <span key={i} className="inline-flex items-center gap-2">
-              {i > 0 && <span className="font-display font-extrabold text-muted-fg">vs.</span>}
-              <span className={cn("rounded-full px-3 py-1", t.full_paid ? "bg-violet-soft text-violet" : "bg-muted")}>{teamLabel(t, i)}</span>
-            </span>
-          ))}
-        </p>
-      )}
 
       {entries.length === 0 ? (
         <p className="rounded-2xl bg-muted px-4 py-5 text-center text-muted-fg">Todavía nadie se inscribe. ¡Sé el primero!</p>
@@ -58,7 +49,7 @@ export function PlayersList({ entries, teams, capacity, reserved, highlight }: {
               key={i}
               className={cn(
                 "flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-[15px]",
-                e.paid ? "bg-primary-soft" : "bg-warn-soft",
+                e.paid ? "bg-primary-soft" : e.unpaid ? "border border-dashed border-border-strong" : "bg-warn-soft",
                 mine.has(e.name.trim().toLowerCase()) && "ring-2 ring-primary",
               )}
             >
@@ -69,7 +60,11 @@ export function PlayersList({ entries, teams, capacity, reserved, highlight }: {
                   🧤
                 </span>
               )}
-              {e.paid ? <CheckCircle2 className="size-4.5 shrink-0 text-ok" aria-label="Confirmado" /> : <Clock className="size-4.5 shrink-0 text-warn" aria-label="Por confirmar" />}
+              {e.paid ? (
+                <CheckCircle2 className="size-4.5 shrink-0 text-ok" aria-label="Confirmado" />
+              ) : (
+                <span className={cn("shrink-0 text-xs font-bold", e.unpaid ? "text-muted-fg" : "text-warn")}>{e.unpaid ? "Falta pagar" : "Por confirmar"}</span>
+              )}
             </li>
           ))}
         </ol>
@@ -80,14 +75,35 @@ export function PlayersList({ entries, teams, capacity, reserved, highlight }: {
           <span className="font-display text-xl font-extrabold" aria-hidden>
             🆚
           </span>
-          <Shield className="size-5 shrink-0" aria-hidden />
+          <TeamBadge team={t} className="size-10" />
           <p className="min-w-0">
-            <span className="block truncate font-display text-lg font-extrabold uppercase">{t.label}</span>
+            <span className="block truncate font-display text-lg font-extrabold uppercase">{t.name}</span>
             <span className="text-sm font-semibold">Equipo completo</span>
           </p>
         </div>
       ))}
-      <p className="text-sm text-muted-fg">✅ confirmado · ⏳ por confirmar · 🧤 arquero</p>
+      {armed && (
+        <div className="space-y-3 border-t pt-4">
+          <h3 className="text-lg font-bold">Así juegan</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {lineup.map(({ team, players }) => (
+              <div key={team.position} className="rounded-2xl bg-muted p-3.5">
+                <p className="mb-2 flex items-center gap-2 font-display font-extrabold">
+                  <TeamBadge team={team} className="size-8" /> <span className="min-w-0 truncate">{team.name}</span>
+                </p>
+                <ol className="space-y-1 text-[15px]">
+                  {players.map((p, i) => (
+                    <li key={i} className="truncate">
+                      {i + 1}. {publicName(p.name)} {p.keeper && <span aria-label="arquero">🧤</span>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {entries.some((e) => e.keeper) && <p className="text-sm text-muted-fg">🧤 Juega de arquero</p>}
     </section>
   );
 }

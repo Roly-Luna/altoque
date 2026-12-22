@@ -10,9 +10,9 @@ export default async function PaymentsSettingsPage({ searchParams }: { searchPar
   return (
     <div className="space-y-6">
       {bienvenida && (
-        <Alert tone="ok">¡Te damos la bienvenida a Al Toque! Tienes una prueba gratis. Registra tu Yape o Plin y crea tu primer partido.</Alert>
+        <Alert tone="ok">¡Te damos la bienvenida a Al Toque Deportes! Tienes una prueba gratis. Registra tu Yape o Plin y crea tu primer partido.</Alert>
       )}
-      <PageHeader title="Dónde te pagan" text="El dinero llega directo a tu Yape o Plin. Al Toque no lo toca." />
+      <PageHeader title="Dónde te pagan" text="El dinero llega directo a tu Yape o Plin. Al Toque Deportes no lo toca." />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <ProfileForm
           initial={{

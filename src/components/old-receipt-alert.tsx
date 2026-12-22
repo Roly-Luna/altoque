@@ -2,14 +2,20 @@ import { TriangleAlert } from "lucide-react";
 import { toLimaParts } from "@/lib/format";
 import { cn } from "./ui";
 
-const base = { timeZone: "America/Lima", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } as const;
+const base = { timeZone: "America/Lima", day: "numeric", month: "short" } as const;
 const sameYear = new Intl.DateTimeFormat("es-PE", base);
 const withYear = new Intl.DateTimeFormat("es-PE", { ...base, year: "numeric" });
+const clock = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "numeric", minute: "2-digit", hour12: true });
+
+/** «21 dic | 2:39 p. m.»: día y hora separados por una barra. */
+export function formatMoment(date: string, year = false) {
+  return `${(year ? withYear : sameYear).format(new Date(date)).replace(/\./g, "")} | ${clock.format(new Date(date))}`;
+}
 
 /** Fecha del pago. Lleva el año si no es el del envío: «21 dic» de otro año parecería de hoy. */
 export function formatPaidAt(paidAt: string, sentAt: string) {
   const other = toLimaParts(paidAt).date.slice(0, 4) !== toLimaParts(sentAt).date.slice(0, 4);
-  return (other ? withYear : sameYear).format(new Date(paidAt));
+  return formatMoment(paidAt, other);
 }
 
 /** Días de calendario (hora de Lima) entre el pago y el envío de la captura. */

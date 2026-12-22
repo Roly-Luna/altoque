@@ -6,7 +6,7 @@ import { Check, ImageIcon, Inbox, Mail, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { METHOD_LABELS } from "@/lib/validators";
-import { OldReceiptAlert, formatPaidAt } from "./old-receipt-alert";
+import { OldReceiptAlert, formatMoment, formatPaidAt } from "./old-receipt-alert";
 import { ReceiptDialog, RejectDialog } from "./review-dialogs";
 import { toast } from "./toast";
 import { Alert, Button, EmptyState, StatusBadge, cn } from "./ui";
@@ -37,8 +37,6 @@ const FILTERS = [
   { key: "ALL", label: "Todos" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["key"];
-
-const time = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function RegistrationsList({ registrations }: { registrations: RegistrationItem[] }) {
   const router = useRouter();
@@ -112,7 +110,7 @@ export function RegistrationsList({ registrations }: { registrations: Registrati
                   </p>
                   {r.guest_names.length > 0 && <p className="truncate text-sm text-muted-fg">{r.guest_names.join(", ")}</p>}
                   <p className="mt-1 text-xs text-muted-fg">
-                    Enviado {time.format(new Date(r.created_at))}
+                    Enviado {formatMoment(r.created_at)}
                     {r.email && (
                       <span className="ml-2 inline-flex items-center gap-1">
                         · <Mail className="size-3.5" aria-hidden /> le avisamos por correo

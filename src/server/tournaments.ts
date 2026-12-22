@@ -33,6 +33,8 @@ export interface TournamentRow {
 export interface TeamRow {
   id: string;
   name: string;
+  /** Orden en el torneo: define la forma y el color de su escudo si no tiene logo. */
+  position: number;
   /** Versión del logo para el caché, o null si no tiene. */
   logo_v: number | null;
 }
@@ -142,12 +144,17 @@ export async function createTournament(organizer: Organizer, input: unknown) {
       );
       const created = rows[0]!;
       await client.query(
-        `INSERT INTO tournament_teams (tournament_id, position, name)
-         SELECT $1, t.ord, t.name FROM unnest($2::text[]) WITH ORDINALITY AS t(name, ord)`,
-        [created.id, data.teams],
+        `INSERT INTO tournament_teams (tournament_id, position, name, logo, logo_mime)
+         SELECT $1, t.ord, t.name, src.logo, src.logo_mime
+           FROM unnest($2::text[], $3::uuid[]) WITH ORDINALITY AS t(name, source, ord)
+           LEFT JOIN (SELECT s.id, s.logo, s.logo_mime FROM tournament_teams s JOIN tournaments o ON o.id = s.tournament_id AND o.organizer_id = $4) src
+             ON src.id = t.source`,
+        [created.id, data.teams, data.teams.map((_, i) => data.logosFrom[i] ?? null), organizer.id],
       );
       await generateMatches(client, created.id, data.legs);
-      return created;
+      // Los ids van en el orden en que se escribieron: el formulario sube después el logo de cada uno.
+      const teams = await client.query<{ id: string }>(`SELECT id FROM tournament_teams WHERE tournament_id = $1 ORDER BY position`, [created.id]);
+      return { ...created, teams: teams.rows.map((t) => t.id) };
     }),
   );
 }
@@ -339,7 +346,7 @@ export async function updateSchedule(organizerId: string, tournamentId: string, 
 
 async function withDetail(tournament: TournamentRow): Promise<TournamentDetail> {
   const [teams, matches] = await Promise.all([
-    query<TeamRow>(`SELECT id, name, octet_length(logo) AS logo_v FROM tournament_teams WHERE tournament_id = $1 ORDER BY position`, [tournament.id]),
+    query<TeamRow>(`SELECT id, name, position, octet_length(logo) AS logo_v FROM tournament_teams WHERE tournament_id = $1 ORDER BY position`, [tournament.id]),
     query<MatchRow>(
       `SELECT id, leg, home_team_id, away_team_id, home_goals, away_goals, live FROM tournament_matches WHERE tournament_id = $1 ORDER BY seq`,
       [tournament.id],
@@ -365,11 +372,12 @@ export interface TournamentListItem extends TournamentRow {
   teams: number;
   matches: number;
   played: number;
+  created_at: Date;
 }
 
 export async function listTournaments(organizerId: string) {
   const rows = await query<TournamentListItem>(
-    `SELECT ${COLUMNS},
+    `SELECT ${COLUMNS}, created_at,
             (SELECT count(*) FROM tournament_teams x WHERE x.tournament_id = t.id)::int AS teams,
             (SELECT count(*) FROM tournament_matches x WHERE x.tournament_id = t.id)::int AS matches,
             (SELECT count(*) FROM tournament_matches x WHERE x.tournament_id = t.id AND x.home_goals IS NOT NULL)::int AS played
@@ -380,9 +388,29 @@ export async function listTournaments(organizerId: string) {
   return { upcoming: rows.filter((t) => t.ends_at.getTime() > now).reverse(), past: rows.filter((t) => t.ends_at.getTime() <= now) };
 }
 
+/** Logo de un equipo de torneo o de versus. */
 export async function getTeamLogo(teamId: string) {
   assertUuid(teamId, "El logo");
-  const row = await queryOne<{ logo: Buffer; logo_mime: string }>(`SELECT logo, logo_mime FROM tournament_teams WHERE id = $1 AND logo IS NOT NULL`, [teamId]);
+  const row = await queryOne<{ logo: Buffer; logo_mime: string }>(
+    `SELECT logo, logo_mime FROM tournament_teams WHERE id = $1 AND logo IS NOT NULL
+      UNION ALL SELECT logo, logo_mime FROM event_teams WHERE id = $1 AND logo IS NOT NULL LIMIT 1`,
+    [teamId],
+  );
   if (!row) throw notFound("El logo");
   return row;
 }
+
+/** Todo lo que cambia mientras se juega, listo para enviarse al navegador. */
+export interface LiveSnapshot {
+  teams: TeamRow[];
+  matches: MatchRow[];
+  minutes: number;
+  delayMinutes: number;
+}
+
+export const liveSnapshot = ({ tournament, teams, matches }: TournamentDetail): LiveSnapshot => ({
+  teams,
+  matches,
+  minutes: planFor(tournament, teams.length).minutes,
+  delayMinutes: tournament.delay_minutes,
+});

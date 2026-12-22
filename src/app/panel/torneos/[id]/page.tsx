@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Pencil, Repeat2 } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
@@ -11,7 +12,10 @@ import { StandingsTable } from "@/components/standings-table";
 import { TeamsManager } from "@/components/teams-manager";
 import { LiveBoard } from "@/components/live-board";
 import { ScheduleControls } from "@/components/schedule-controls";
-import { ButtonLink, PageHeader } from "@/components/ui";
+import { Podium } from "@/components/podium";
+import { Rich } from "@/components/rich";
+import { ActionBody, InfoGrid, PageHeader, actionClasses } from "@/components/ui";
+import { tournamentInfo } from "@/lib/tournament-info";
 import { formatCourt, formatDay, formatTime, formatTimeRange } from "@/lib/format";
 import { isTournamentDay, matchStart } from "@/lib/tournament";
 
@@ -34,29 +38,21 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
       <PageHeader
         back={{ href: "/panel/torneos", label: "Torneos" }}
         title={t.name}
-        text={
-          <>
-            <p>
-              {formatDay(t.starts_at)}, {formatTimeRange(t.starts_at, t.ends_at)} · {place}
-            </p>
-            <p>
-              {t.legs === 1 ? "Solo ida" : "Ida y vuelta"}: {plan.matches} partidos de {plan.minutes} min, {t.break_minutes} min de descanso. Cada equipo juega {plan.matchesPerTeam}.
-            </p>
-          </>
-        }
       />
+      <Podium tournament={t.name} teams={teams} matches={matches} />
       {today && <LiveBoard teams={teams} matches={matches} startsAt={t.starts_at.toISOString()} minutes={plan.minutes} breakMinutes={t.break_minutes} delayMinutes={t.delay_minutes} />}
+      <InfoGrid items={tournamentInfo(t, plan)} />
       <ShareButtons url={url} text={text} />
-      <div className="flex flex-wrap gap-2">
-        <ButtonLink href={`/t/${t.slug}`} variant="outline" size="sm" target="_blank">
-          <ExternalLink className="size-4" aria-hidden /> Ver página
-        </ButtonLink>
-        <ButtonLink href={`/panel/torneos/${t.id}/editar`} variant="outline" size="sm">
-          <Pencil className="size-4" aria-hidden /> Editar fecha y formato
-        </ButtonLink>
-        <ButtonLink href={`/panel/torneos/nuevo?desde=${t.id}`} variant="outline" size="sm">
-          <Repeat2 className="size-4" aria-hidden /> Reutilizar
-        </ButtonLink>
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <Link href={`/t/${t.slug}`} target="_blank" className={actionClasses()}>
+          <ActionBody icon={ExternalLink} tone="sky" label="Ver página" help="Lo que ven tus jugadores" />
+        </Link>
+        <Link href={`/panel/torneos/${t.id}/editar`} className={actionClasses()}>
+          <ActionBody icon={Pencil} label="Editar" help="Fecha, lugar y formato" />
+        </Link>
+        <Link href={`/panel/torneos/nuevo?desde=${t.id}`} className={actionClasses()}>
+          <ActionBody icon={Repeat2} tone="violet" label="Reutilizar" help="Crea otro igual" />
+        </Link>
         <DeleteTournament id={t.id} name={t.name} />
       </div>
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -70,8 +66,8 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
       </div>
       <section className="min-w-0 space-y-3">
         <h2 className="text-xl font-bold">Partidos</h2>
-        <p className="text-sm text-muted-fg">Pulsa «Empezar en vivo» y anota cada gol con «+ Gol»: todos lo ven al instante. Al final, «Terminar partido».</p>
-        <Fixture matches={matches} teams={teams} times={times} showLegs={t.legs === 2} editable />
+        <p className="text-sm text-muted-fg"><Rich text="Pulsa «Empezar en vivo» y anota cada gol con «+ Gol»: **todos lo ven en segundos**. Al final, «Terminar partido»." /></p>
+        <Fixture matches={matches} teams={teams} times={times} minutes={plan.minutes} showLegs={t.legs === 2} editable />
       </section>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { requireOrganizer } from "@/server/session";
 import { getOwnedEvent, listEventTeams } from "@/server/events";
 import { isAppError } from "@/server/errors";
 import { EventForm, type EventFormValues } from "@/components/event-form";
+import { emptyTeam, savedLogo } from "@/lib/team-draft";
 import { Alert, PageHeader } from "@/components/ui";
 import { centsToInput, nextWeeklyDate, toLimaParts } from "@/lib/format";
 
@@ -13,9 +14,10 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
   let initial: EventFormValues = {
     name: "", venue: "", address: "", district: "", mapsUrl: "", fieldLabel: "", courtLabel: "", modality: "",
     date: "", startTime: "20:00", endTime: "21:00", price: "", capacity: "14", notes: "", hasDrone: false, hasPhotos: false,
+    extras: [], showScore: false, showLineup: false,
     teams: [
-      { name: "", fullPaid: false },
-      { name: "", fullPaid: false },
+      { ...emptyTeam(), fullPaid: false },
+      { ...emptyTeam(), fullPaid: false },
     ],
   };
   let photoUrl: string | undefined;
@@ -43,8 +45,11 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
         notes: source.notes ?? "",
         hasDrone: source.has_drone,
         hasPhotos: source.has_photos,
-        // Se copian los nombres; «ya pagó completo» se vuelve a marcar en cada partido.
-        teams: (await listEventTeams(source.id)).map((t) => ({ name: t.name ?? "", fullPaid: false })),
+        extras: source.extras,
+        showScore: source.show_score,
+        showLineup: source.show_lineup,
+        // Se copian los nombres y logos; «ya pagó completo» se vuelve a marcar en cada partido.
+        teams: (await listEventTeams(source.id)).map((t) => ({ name: t.name ?? "", logo: null, saved: savedLogo(t), fullPaid: false })),
       };
     }
   }
@@ -52,7 +57,7 @@ export default async function NewEventPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader back={{ href: "/panel", label: "Versus" }} title={reused ? "Reutilizar versus" : "Nuevo versus"} />
-      {reused && <Alert>Copiamos «{reused}» para la próxima semana. Revisa la fecha y listo.</Alert>}
+      {reused && <Alert>{`Copiamos «${reused}» para la próxima semana. **Revisa la fecha** y listo.`}</Alert>}
       {!organizer.yape_phone && !organizer.plin_phone && (
         <Alert tone="warn">
           Antes de crear versus registra tu Yape o Plin en{" "}

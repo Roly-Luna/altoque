@@ -5,7 +5,7 @@ import { sendMails, type Mail } from "./mail";
 import { eventRoster } from "./registrations";
 import { listEventTeams } from "./events";
 import { formatCourt, formatDay, formatMoney, formatTimeRange } from "@/lib/format";
-import { publicName, rosterEntries, teamLabel } from "@/lib/share-text";
+import { entryMark, publicName, rosterEntries, teamLabel } from "@/lib/share-text";
 import { METHOD_LABELS, PLAN_LABELS, type Plan } from "@/lib/validators";
 
 // Avisos por correo. Se llaman desde las rutas después de guardar: si fallan, el pago ya quedó
@@ -75,7 +75,7 @@ export async function notifyPaymentSubmitted(code: string, origin: string) {
         ["Partido", `${formatDay(p.starts_at)}, ${formatTimeRange(p.starts_at, p.ends_at)}`],
       ],
       action: { label: "Revisar y aprobar", url: `${origin}/panel/eventos/${p.event_id}` },
-      note: "Recibes este correo porque organizas este partido en Al Toque.",
+      note: "Recibes este correo porque organizas este partido en Al Toque Deportes.",
     },
   ];
   if (p.email) {
@@ -114,7 +114,7 @@ export async function notifyPaymentReviewed(registrationId: string, origin: stri
     ]);
   }
   const [roster, teams] = await Promise.all([eventRoster(p.event_id), listEventTeams(p.event_id)]);
-  const players = rosterEntries(roster).map((e) => `${publicName(e.name)}${e.keeper ? " 🧤" : ""}${e.paid ? " ✅" : " ⏳"}`);
+  const players = rosterEntries(roster).map((e) => `${publicName(e.name)}${e.keeper ? " 🧤" : ""} ${entryMark(e)}`);
   const rivals = teams.filter((t) => t.full_paid).map((t, i) => teamLabel(t, i));
   return sendMails([
     {
@@ -131,7 +131,7 @@ export async function notifyPaymentReviewed(registrationId: string, origin: stri
   ]);
 }
 
-/** Pago de un plan de Al Toque: a las cuentas de la empresa (OWNER_EMAILS). */
+/** Pago de un plan de Al Toque Deportes: a las cuentas de la empresa (OWNER_EMAILS). */
 export async function notifyPlanPayment(paymentId: string, origin: string) {
   const owners = env().OWNER_EMAILS;
   if (owners.length === 0) return 0;
@@ -151,8 +151,8 @@ export async function notifyPlanPayment(paymentId: string, origin: string) {
         ["Medio", METHOD_LABELS[p.method] ?? p.method],
         ["N.º de operación", p.operation_number],
       ],
-      action: { label: "Revisar en Al Toque", url: `${origin}/admin` },
-      note: "Recibes este correo porque administras Al Toque.",
+      action: { label: "Revisar en Al Toque Deportes", url: `${origin}/admin` },
+      note: "Recibes este correo porque administras Al Toque Deportes.",
     })),
   );
 }

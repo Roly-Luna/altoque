@@ -3,17 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { Trash2 } from "lucide-react";
 import { ConfirmDialog } from "./dialog";
-import { Button } from "./ui";
+import { ActionBody, actionClasses } from "./ui";
 
 export function DeleteTournament({ id, name }: { id: string; name: string }) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <Button variant="danger" size="sm" onClick={() => setAsking(true)}>
-        Eliminar
-      </Button>
+      <button type="button" className={actionClasses(true)} onClick={() => setAsking(true)}>
+        <ActionBody icon={Trash2} tone="bad" label="Eliminar" help="Borra todo el torneo" />
+      </button>
       {asking && (
         <ConfirmDialog
           danger

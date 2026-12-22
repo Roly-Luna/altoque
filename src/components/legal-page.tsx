@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Rich } from "./rich";
 import { SiteFooter, SiteHeader } from "./site-shell";
 
 /** Página legal: textos cortos, con títulos claros y un resumen arriba. */
@@ -24,7 +25,9 @@ export function LegalPage({ title, updated, summary, children }: { title: string
             {summary.map((s) => (
               <li key={s} className="flex gap-2.5">
                 <span aria-hidden>✅</span>
-                <span>{s}</span>
+                <span>
+                  <Rich text={s} />
+                </span>
               </li>
             ))}
           </ul>
