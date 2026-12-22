@@ -17,7 +17,8 @@
     // contraseña en esta misma base de datos y envía los correos de confirmación, en español.
     // Google no va aquí: usa las variables GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET de la app.
     "auth": {
-      "appName": "Al Toque Fútbol",
+      // Sin tildes: Amplify solo acepta ASCII aquí (3 a 64 caracteres) y, si no, el despliegue falla.
+      "appName": "Al Toque Futbol",
       "emailAndPassword": {
         "enabled": true,
         "requireEmailVerification": true,
