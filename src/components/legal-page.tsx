@@ -38,5 +38,3 @@ export function LegalPage({ title, updated, summary, children }: { title: string
     </>
   );
 }
-
-export const CONTACT_EMAIL = "altoque.avisos@gmail.com";

@@ -1,4 +1,5 @@
 import "server-only";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import nodemailer from "nodemailer";
 import { env } from "./env";
 
@@ -42,7 +43,7 @@ export function renderMail(mail: Mail) {
     mail.details?.map(([k, v]) => `${k}: ${v}`).join("\n"),
     mail.list && [mail.list.title, ...mail.list.items.map((item, i) => `${i + 1}. ${item}`)].join("\n"),
     mail.action && `${mail.action.label}: ${mail.action.url}`,
-    "Al Toque Fútbol",
+    `Al Toque Fútbol. Soporte: ${CONTACT_EMAIL}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -71,7 +72,7 @@ export function renderMail(mail: Mail) {
 <div style="max-width:560px;margin:0 auto;padding:24px 14px">
 <div style="background:#067a46;border-radius:18px 18px 0 0;padding:18px 24px"><span style="font-size:20px;font-weight:800;color:#ffffff">⚽ Al Toque Fútbol</span><span style="font-size:20px;font-weight:800;color:#c8f536">.</span></div>
 <div style="background:#ffffff;border-radius:0 0 18px 18px;padding:26px 24px">${title}${paragraphs}${details}${list}${button}</div>
-<p style="color:#476053;font-size:12px;line-height:1.5;margin:16px 6px">${note}</p></div></body></html>`;
+<p style="color:#476053;font-size:12px;line-height:1.5;margin:16px 6px">${note}<br>¿Necesitas ayuda? Escríbenos a <a href="mailto:${CONTACT_EMAIL}" style="color:#067a46">${CONTACT_EMAIL}</a>.</p></div></body></html>`;
   return { text, html };
 }
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTACT_EMAIL, LegalPage } from "@/components/legal-page";
+import { LegalPage } from "@/components/legal-page";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Política de privacidad" };
 export const dynamic = "force-static";

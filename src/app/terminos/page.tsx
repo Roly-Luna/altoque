@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CONTACT_EMAIL, LegalPage } from "@/components/legal-page";
+import { LegalPage } from "@/components/legal-page";
+import { CONTACT_EMAIL } from "@/lib/contact";
 
 export const metadata: Metadata = { title: "Términos y condiciones" };
 export const dynamic = "force-static";
@@ -14,7 +15,7 @@ export default function TermsPage() {
         "Al Toque Fútbol es una herramienta para organizar pichangas y torneos. No es un banco ni una pasarela de pagos.",
         "Pagas directo al Yape o Plin de quien organiza. Al Toque Fútbol no recibe ni guarda tu dinero.",
         "Tu cupo queda confirmado cuando quien organiza revisa que tu pago le llegó.",
-        "Si el partido se cancela, quien organiza debe devolverte lo que pagaste.",
+        "Al Toque Fútbol no hace devoluciones: si el partido se cancela o no puedes ir, lo coordinas directo con quien organiza.",
         "Los planes para organizadores se pagan a mano por Yape o Plin. Nunca hay cobros automáticos.",
       ]}
     >
@@ -42,10 +43,11 @@ export default function TermsPage() {
       <h3>Devoluciones y cambios</h3>
       <ul>
         <li>
-          Como el dinero lo recibe quien organiza, <strong>cualquier devolución la hace quien organiza</strong>. Si el partido se cancela, tienes derecho a
-          que te devuelva lo que pagaste.
+          Al Toque Fútbol no recibe tu dinero, así que <strong>no hace devoluciones</strong>. Si el partido se cancela, coordina directo con quien organiza,
+          que es quien recibió tu pago.
         </li>
-        <li>Si no puedes ir, coordina con quien organiza. Cada organizador decide si acepta cambios de nombre o devoluciones cuando el partido sí se juega.</li>
+        <li>Si no puedes ir, coordina con quien organiza. Cada organizador decide si acepta cambios de nombre o devoluciones.</li>
+        <li>Esto no quita los derechos que te da la ley como consumidor.</li>
       </ul>
       <h3>Lo que no está permitido</h3>
       <ul>
@@ -58,7 +60,7 @@ export default function TermsPage() {
         <li>Creas tu cuenta con Google o con tu correo y una contraseña. La cuenta es personal: cuida tu acceso.</li>
         <li>
           Tú eres quien ofrece el partido o torneo a los jugadores. Eres responsable de que se realice como lo publicaste (fecha, cancha, precio), de
-          atender a tus jugadores y de <strong>devolver el dinero si cancelas</strong>.
+          atender a tus jugadores y de <strong>coordinar con ellos cualquier devolución</strong>.
         </li>
         <li>Antes de aprobar un pago, revisa en tu app de Yape o Plin que te llegó. Al Toque Fútbol solo te ayuda a ordenarlo.</li>
         <li>Si agregas jugadores a mano (te pagaron en efectivo o por fuera), esa información es tuya y bajo tu responsabilidad.</li>

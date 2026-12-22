@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { ButtonLink } from "./ui";
@@ -39,6 +40,12 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-1">Partidos y torneos pagados por Yape o Plin. Lima, Perú.</p>
+          <p className="mt-1">
+            Soporte:{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-primary underline underline-offset-4">
+              {CONTACT_EMAIL}
+            </a>
+          </p>
         </div>
         <nav aria-label="Enlaces" className="flex flex-wrap gap-x-5 gap-y-2 font-semibold [&_a:hover]:text-primary">
           <Link href="/eventos">Versus</Link>
