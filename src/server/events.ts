@@ -1,5 +1,6 @@
 import "server-only";
 import { query, queryOne, transaction, type Client } from "./db";
+import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
 import { eventSlug } from "./ids";
 import { assertUuid, parse } from "./validate";
@@ -255,7 +256,8 @@ export async function deleteEvent(organizerId: string, eventId: string) {
     await client.query(`SELECT id FROM events WHERE id = $1 FOR UPDATE`, [eventId]);
     const paid = await client.query(`SELECT 1 FROM registrations WHERE event_id = $1 AND status <> 'UNPAID' LIMIT 1`, [eventId]);
     if (paid.rowCount) throw invalidState("Este versus ya tiene pagos: no se puede eliminar, solo cancelar.");
-    const { rows } = await client.query<{ refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING used_credit AND starts_at > now() AS refund`, [eventId]);
+    const { rows } = await client.query<DeletedItem & { refund: boolean }>(`DELETE FROM events WHERE id = $1 RETURNING name, venue, starts_at, ends_at, used_credit AND starts_at > now() AS refund`, [eventId]);
+    if (rows[0]) await rememberDeleted(client, organizerId, "EVENT", rows[0]);
     if (rows[0]?.refund) await refundPass(client, organizerId, "EVENT");
   });
 }

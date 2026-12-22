@@ -75,7 +75,7 @@ export async function notifyPaymentSubmitted(code: string, origin: string) {
         ["Partido", `${formatDay(p.starts_at)}, ${formatTimeRange(p.starts_at, p.ends_at)}`],
       ],
       action: { label: "Revisar y aprobar", url: `${origin}/panel/eventos/${p.event_id}` },
-      note: "Recibes este correo porque organizas este partido en Al Toque Deportes.",
+      note: "Recibes este correo porque organizas este partido en Al Toque Fútbol.",
     },
   ];
   if (p.email) {
@@ -131,7 +131,7 @@ export async function notifyPaymentReviewed(registrationId: string, origin: stri
   ]);
 }
 
-/** Pago de un plan de Al Toque Deportes: a las cuentas de la empresa (OWNER_EMAILS). */
+/** Pago de un plan de Al Toque Fútbol: a las cuentas de la empresa (OWNER_EMAILS). */
 export async function notifyPlanPayment(paymentId: string, origin: string) {
   const owners = env().OWNER_EMAILS;
   if (owners.length === 0) return 0;
@@ -151,8 +151,8 @@ export async function notifyPlanPayment(paymentId: string, origin: string) {
         ["Medio", METHOD_LABELS[p.method] ?? p.method],
         ["N.º de operación", p.operation_number],
       ],
-      action: { label: "Revisar en Al Toque Deportes", url: `${origin}/admin` },
-      note: "Recibes este correo porque administras Al Toque Deportes.",
+      action: { label: "Revisar en Al Toque Fútbol", url: `${origin}/admin` },
+      note: "Recibes este correo porque administras Al Toque Fútbol.",
     })),
   );
 }

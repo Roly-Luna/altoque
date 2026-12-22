@@ -16,14 +16,14 @@ const TOPICS = [
       ["No lee bien mi captura", "Sube la captura original y completa, sin recortar y sin fotografiar la pantalla. Si dice que el monto no coincide, revisa cuántos jugadores marcaste."],
       ["¿Puedo pagar por mis amigos?", "Sí. Sube la cantidad de jugadores con el botón «+» y haz un solo pago por el total."],
       ["¿Cómo sé si ya estoy inscrito?", "Al enviar tu pago se abre una página con el estado. Guarda ese link: ahí verás cuando quien organiza lo confirme."],
-      ["¿Me devuelven el dinero si no voy?", "Al Toque Deportes no hace devoluciones. El pago va directo a quien organiza, así que conversa con esa persona."],
+      ["¿Me devuelven el dinero si no voy?", "Al Toque Fútbol no hace devoluciones. El pago va directo a quien organiza, así que conversa con esa persona."],
     ],
   },
   {
     title: "Organizo partidos",
     items: [
-      ["¿Al Toque Deportes recibe el dinero de mis jugadores?", "No. Va directo a tu Yape o Plin y no cobramos comisión."],
-      ["¿Al Toque Deportes verifica que el pago llegó?", "No. Leemos la captura, pero no tenemos acceso a tu cuenta. Antes de aprobar, busca la operación en tu app."],
+      ["¿Al Toque Fútbol recibe el dinero de mis jugadores?", "No. Va directo a tu Yape o Plin y no cobramos comisión."],
+      ["¿Al Toque Fútbol verifica que el pago llegó?", "No. Leemos la captura, pero no tenemos acceso a tu cuenta. Antes de aprobar, busca la operación en tu app."],
       ["¿Cómo repito mi partido de cada semana?", "En tu panel, toca «Reutilizar» en el partido anterior. Solo revisas la fecha."],
       ["¿Qué pasa cuando termina mi prueba gratis?", "Tus versus creados siguen funcionando. Para crear nuevos eliges el plan mensual o un pase por versus o torneo."],
       ["¿Cómo pago mi plan?", "En «Mi plan», por Yape o Plin. Revisamos el pago a mano y activamos tu plan al confirmarlo."],

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const owner = req.nextUrl.searchParams.get("como") === "dueno";
   const organizer = await signInWithGoogle(
     owner
-      ? { sub: "local-owner", email: "dueno@altoque.local", name: "Al Toque Deportes (empresa)" }
+      ? { sub: "local-owner", email: "dueno@altoque.local", name: "Al Toque Fútbol (empresa)" }
       : { sub: "local-demo", email: "demo@altoque.local", name: "Organizadora Demo" },
   );
   return withSession(NextResponse.json({ data: { next: owner ? "/admin" : "/panel" } }), organizer, origin);

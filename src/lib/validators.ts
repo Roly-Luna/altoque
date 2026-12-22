@@ -273,7 +273,7 @@ export const signUpSchema = z.object({ name: text(2, 80, "Tu nombre"), email, pa
 });
 export const resetSchema = z.object({ token: z.string().min(8).max(500), ref: z.string().max(1000).optional(), password: newPassword });
 
-// --- Planes de Al Toque Deportes -----------------------------------------------------------------------
+// --- Planes de Al Toque Fútbol -----------------------------------------------------------------------
 
 export const PLANS = ["MONTH", "EVENT", "TOURNAMENT"] as const;
 export type Plan = (typeof PLANS)[number];

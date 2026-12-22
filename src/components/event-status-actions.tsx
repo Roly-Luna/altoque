@@ -21,7 +21,7 @@ const STEPS: Record<Action, (name: string) => ConfirmStep[]> = {
     { title: "¿Confirmas la cancelación?", body: `Un versus cancelado no se puede volver a abrir. ¿Cancelar «${name}» definitivamente?`, confirm: "Cancelar definitivamente" },
   ],
   delete: (name) => [
-    { title: "¿Eliminar el versus?", body: `Se borrará «${name}» con su foto, y su link dejará de funcionar.`, confirm: "Sí, quiero eliminarlo" },
+    { title: "¿Eliminar el versus?", body: `Se borrará «${name}» con su foto y sus jugadores anotados, y su link dejará de funcionar. En «Eliminados» solo quedará su nombre, lugar y fecha.`, confirm: "Sí, quiero eliminarlo" },
     { title: "¿Confirmas la eliminación?", body: `Esto no se puede deshacer. ¿Eliminar «${name}» definitivamente?`, confirm: "Eliminar definitivamente" },
   ],
 };

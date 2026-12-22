@@ -9,7 +9,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 /** Estructura del panel del organizador y de la administración. */
 export function PanelShell({ organizer, menu, banner, children }: { organizer: Organizer; menu: "panel" | "admin"; banner?: ReactNode; children: ReactNode }) {
-  const other = menu === "panel" ? { href: "/admin", label: "Administrar Al Toque Deportes" } : { href: "/panel", label: "Ir a mi panel" };
+  const other = menu === "panel" ? { href: "/admin", label: "Administrar Al Toque Fútbol" } : { href: "/panel", label: "Ir a mi panel" };
   const home = menu === "panel" ? "/panel" : "/admin";
   const small = "flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-muted-fg transition hover:bg-muted hover:text-fg";
   return (

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import { GET as live } from "@/app/api/t/[slug]/vivo/route";
 import { queryOne } from "@/server/db";
+import { listDeleted } from "@/server/deleted";
 import { createEvent, deleteEvent, getPublicEvent, listEventTeams, setEventOptions, setEventTeamLogo, updateEvent, updateEventScore } from "@/server/events";
 import { addManualPlayers, eventRoster, getPaymentByCode, listRegistrations, removeManualPlayer, saveLineup, updateRegistration } from "@/server/registrations";
 import { createTournament, getOwnedTournament, getTeamLogo, listTournaments, updateMatch, updateTeam } from "@/server/tournaments";
@@ -141,4 +142,15 @@ it("la migración no permite «falta pagar» en un pago con captura", async () =
   await pay(event.slug);
   const [r] = await listRegistrations(organizer.id, event.id);
   await expect(queryOne(`UPDATE registrations SET status = 'UNPAID' WHERE id = $1`, [r!.id])).rejects.toThrow(/registrations_unpaid_check/);
+});
+
+describe("eliminados", () => {
+  it("al eliminar queda solo su nombre, lugar y fecha, y nadie más lo ve", async () => {
+    const { organizer, event } = await makeEvent();
+    await deleteEvent(organizer.id, event.id);
+    expect(await listDeleted(organizer.id, "EVENT")).toMatchObject([{ name: event.name, venue: event.venue, starts_at: event.starts_at }]);
+    expect(await listDeleted(organizer.id, "TOURNAMENT")).toEqual([]);
+    expect(await listDeleted((await makeOrganizer()).id, "EVENT")).toEqual([]);
+    expect(await getPublicEvent(event.slug)).toBeNull();
+  });
 });

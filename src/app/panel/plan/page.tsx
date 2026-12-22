@@ -33,7 +33,7 @@ export default async function PlanPage() {
           prices={planPrices(settings)}
           blocked={!!pending}
           payee={{
-            holderName: settings.holder_name ?? "Al Toque Deportes",
+            holderName: settings.holder_name ?? "Al Toque Fútbol",
             yapePhone: settings.yape_phone,
             plinPhone: settings.plin_phone,
             qrUrl: settings.qr_v ? `/api/plan-qr?v=${settings.qr_v}` : null,

@@ -1,4 +1,4 @@
-# Al Toque Deportes ⚽
+# Al Toque Fútbol ⚽
 
 Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 
@@ -44,7 +44,7 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 **Quiénes van.** La página del evento y la del pago del jugador muestran la lista con el nombre corto («Carlos R.»), ✅/⏳ y 🧤, sin correos, montos ni capturas. Al aprobar un pago, el correo al jugador incluye esa lista. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
 
-**Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero.
+**Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero. De lo eliminado solo queda nombre, lugar y fecha por 90 días (`deleted_items`), para el filtro «Eliminados»; ahí también salen los cancelados.
 
 **Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
 
@@ -164,7 +164,7 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
    aws amplifygen3 var set SMTP_PORT 465 --env production
    aws amplifygen3 var set SMTP_USER <tu-correo> --env production
    aws amplifygen3 var set SMTP_PASS <contraseña-de-aplicación> --secret --env production
-   aws amplifygen3 var set MAIL_FROM "Al Toque Deportes <tu-correo>" --env production
+   aws amplifygen3 var set MAIL_FROM "Al Toque Fútbol <tu-correo>" --env production
    ```
    ```bash
    # Lectura de capturas con IA (Adaption Labs). Sin esta clave se usa el OCR del navegador.

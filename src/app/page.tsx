@@ -64,7 +64,7 @@ export default function HomePage() {
               Así funciona
             </h2>
             <p className="mt-2 text-lg text-muted-fg">
-              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque Deportes **no cobra ni toca la plata** de nadie." />
+              Cuatro pasos y te olvidas de perseguir pagos. <Rich text="El dinero **va directo a tu Yape o Plin**: Al Toque Fútbol **no cobra ni toca la plata** de nadie." />
             </p>
             <ol className="stagger mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, i) => (
