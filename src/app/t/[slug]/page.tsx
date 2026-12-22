@@ -30,7 +30,7 @@ export default async function PublicTournamentPage({ params }: Props) {
           <div className="pitch rounded-3xl p-6 sm:p-8">
             <p className="text-sm font-semibold text-lime">🏆 Torneo de {detail.teams.length} equipos</p>
             <h1 className="mt-1 text-4xl font-extrabold text-balance">{t.name}</h1>
-            <a className="mt-4 inline-flex items-center gap-2 font-bold text-lime underline underline-offset-4" href={mapsLink(t)} target="_blank" rel="noreferrer">
+            <a className="mt-4 inline-flex items-center gap-2 font-bold text-lime underline underline-offset-4" data-track="abrir_maps" href={mapsLink(t)} target="_blank" rel="noreferrer">
               <Navigation className="size-5" aria-hidden /> Cómo llegar
             </a>
           </div>

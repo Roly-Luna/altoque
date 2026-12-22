@@ -8,7 +8,7 @@ import { PanelNav } from "./panel-nav";
 import { ThemeToggle } from "./theme-toggle";
 
 /** Estructura del panel del organizador y de la administración. */
-export function PanelShell({ organizer, menu, banner, children }: { organizer: Organizer; menu: "panel" | "admin"; banner?: ReactNode; children: ReactNode }) {
+export function PanelShell({ organizer, menu, banner, errors, children }: { organizer: Organizer; menu: "panel" | "admin"; banner?: ReactNode; errors?: number; children: ReactNode }) {
   const other = menu === "panel" ? { href: "/admin", label: "Administrar Al Toque Fútbol" } : { href: "/panel", label: "Ir a mi panel" };
   const home = menu === "panel" ? "/panel" : "/admin";
   const small = "flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-semibold text-muted-fg transition hover:bg-muted hover:text-fg";
@@ -19,7 +19,7 @@ export function PanelShell({ organizer, menu, banner, children }: { organizer: O
           <Logo href={home} />
         </div>
         <div className="mt-4">
-          <PanelNav menu={menu} place="side" />
+          <PanelNav menu={menu} place="side" errors={errors} />
         </div>
         <div className="mt-auto space-y-1">
           {organizer.is_owner && (
@@ -60,7 +60,7 @@ export function PanelShell({ organizer, menu, banner, children }: { organizer: O
         {banner}
         <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
       </div>
-      <PanelNav menu={menu} place="bottom" />
+      <PanelNav menu={menu} place="bottom" errors={errors} />
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/site-shell";
 import { AuthForms, Divider } from "@/components/auth-forms";
 import { DevLoginButtons } from "@/components/dev-login-button";
 import { devLoginEnabled, googleConfigured, passwordConfigured } from "@/server/env";
+import { freeDaysText } from "@/lib/plan-status";
+import { publicTrialDays } from "@/server/plans";
 import { currentOrganizer } from "@/server/session";
 import { originFrom } from "@/server/url";
 
@@ -29,6 +31,7 @@ const PERKS = [
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; aviso?: string; crear?: string }> }) {
   if (await currentOrganizer()) redirect("/panel");
   const { error, aviso, crear } = await searchParams;
+  const days = await publicTrialDays();
   const google = googleConfigured();
   const password = passwordConfigured();
 
@@ -52,7 +55,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
         <section className="mx-auto w-full max-w-md">
           <h1 className="text-3xl font-extrabold">Organiza con Al Toque Fútbol</h1>
-          <p className="mt-1 text-muted-fg">Empiezas con una prueba gratis. ¿Solo vas a jugar? No necesitas cuenta: usa el link de tu versus.</p>
+          <p className="mt-1 text-muted-fg">{days ? `Empiezas con ${freeDaysText(days)}, sin tarjeta. ` : ""}¿Solo vas a jugar? No necesitas cuenta: usa el link de tu versus.</p>
           <div className="surface mt-6 space-y-5 p-5 sm:p-6">
             {aviso === "confirmado" && <Alert tone="ok">¡Correo confirmado! Ya puedes entrar con tu contraseña.</Alert>}
             {error && ERRORS[error] && <Alert tone="bad">{ERRORS[error]}</Alert>}

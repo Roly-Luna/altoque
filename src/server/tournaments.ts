@@ -2,6 +2,7 @@ import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
 import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
+import { trackAction } from "./metrics";
 import { refundPass, requirePass } from "./plans";
 import { eventSlug } from "./ids";
 import { readImage } from "./images";
@@ -131,7 +132,7 @@ export async function createTournament(organizer: Organizer, input: unknown) {
   const { startsAt, endsAt } = toTimes(data.date, data.startTime, data.endTime);
   if (startsAt <= new Date()) throw new AppError("VALIDATION_ERROR", "La fecha y hora deben ser futuras.", { date: "Elige una fecha futura" });
   assertFits({ legs: data.legs, match_minutes: data.matchMinutes, break_minutes: data.breakMinutes, starts_at: startsAt, ends_at: endsAt }, data.teams.length);
-  return uniqueTeamName(() =>
+  const tournament = await uniqueTeamName(() =>
     transaction(async (client) => {
       const usedCredit = await requirePass(client, organizer, "TOURNAMENT");
       const { rows } = await client.query<{ id: string; slug: string }>(
@@ -158,6 +159,8 @@ export async function createTournament(organizer: Organizer, input: unknown) {
       return { ...created, teams: teams.rows.map((t) => t.id) };
     }),
   );
+  await trackAction("torneo_creado");
+  return tournament;
 }
 
 export async function updateTournament(organizerId: string, tournamentId: string, input: unknown) {

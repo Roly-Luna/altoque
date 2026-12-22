@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/bricolage-grotesque";
 import "./globals.css";
+import { MetricsBeacon } from "@/components/metrics-beacon";
 import { Toaster } from "@/components/toast";
 import { THEME_SCRIPT } from "@/lib/theme";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         {children}
         <Toaster />
+        <MetricsBeacon />
       </body>
     </html>
   );

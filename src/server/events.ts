@@ -2,6 +2,7 @@ import "server-only";
 import { query, queryOne, transaction, type Client } from "./db";
 import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
+import { trackAction } from "./metrics";
 import { eventSlug } from "./ids";
 import { assertUuid, parse } from "./validate";
 import { requirePass, refundPass } from "./plans";
@@ -84,7 +85,7 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
   if (startsAt <= new Date()) throw new AppError("VALIDATION_ERROR", "La fecha y hora deben ser futuras.", { date: "Elige una fecha futura" });
   const source = typeof copyPhotoFrom === "string" ? copyPhotoFrom : null;
   if (source) assertUuid(source, "El versus de origen");
-  return transaction(async (client) => {
+  const event = await transaction(async (client) => {
     const usedCredit = await requirePass(client, organizer, "EVENT");
     const { rows } = await client.query<EventRow>(
     `INSERT INTO events AS e (organizer_id, slug, name, venue, address, district, starts_at, ends_at, price_cents, capacity, notes,
@@ -122,6 +123,8 @@ export async function createEvent(organizer: Organizer, input: unknown, copyPhot
     await saveTeams(client, organizer.id, rows[0]!.id, data.teams);
     return rows[0]!;
   });
+  await trackAction("versus_creado");
+  return event;
 }
 
 /** Guarda los equipos por posición: al editar se conservan el logo y el marcador de cada uno. */

@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { Banknote, CalendarDays, Crown, Gift, ShieldCheck, Trophy, UserPlus, Users } from "lucide-react";
 import { requireOwner } from "@/server/session";
-import { adminSummary, canCharge, getSettings, listAllPlanPayments, purgePlanReceipts } from "@/server/plans";
+import { adminSummary, canCharge, getSettings, listAllPlanPayments } from "@/server/plans";
+import { maybeCleanup } from "@/server/cleanup";
 import { AdminPayments } from "@/components/admin-payments";
 import { Alert, EmptyState, PageHeader, Stat } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 
 export default async function AdminHome() {
   await requireOwner();
-  await purgePlanReceipts().catch(() => null);
+  await maybeCleanup();
   const [summary, payments, settings] = await Promise.all([adminSummary(), listAllPlanPayments(), getSettings()]);
   return (
     <div className="space-y-8">

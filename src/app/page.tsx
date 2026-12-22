@@ -1,10 +1,12 @@
 import { Rich } from "@/components/rich";
 import { CalendarPlus, Check, CheckCircle2, ChartColumn, Link2, ListChecks, Mail, MapPin, Radio, Repeat2, ScanText, ShieldCheck, Shuffle, Smartphone, UserPlus, Users, Wallet } from "lucide-react";
 import { ButtonLink, IconTile } from "@/components/ui";
+import { freeDaysText } from "@/lib/plan-status";
+import { publicTrialDays } from "@/server/plans";
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 
-// Página estática: se sirve desde el CDN, sin cómputo ni base de datos.
-export const dynamic = "force-static";
+// Se sirve ya hecha desde el CDN y se rehace como mucho una vez por minuto, para mostrar los días gratis reales.
+export const revalidate = 60;
 
 const STEPS = [
   { icon: CalendarPlus, tone: "green", title: "Crea tu partido", text: "Pones **cancha, hora, precio y cupos**. Si hay dron o fotos, lo marcas." },
@@ -29,7 +31,8 @@ const PLAYERS = [
   { icon: ListChecks, title: "Ves quiénes van", text: "La **lista del partido**, con arqueros y rivales." },
 ] as const;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const days = await publicTrialDays();
   return (
     <>
       <SiteHeader action={<ButtonLink href="/ingresar" size="sm" className="ml-1">Ingresar</ButtonLink>} />
@@ -45,14 +48,14 @@ export default function HomePage() {
                 Crea tu versus o torneo en minutos, comparte el link y recibe los pagos en tu Yape o Plin.
               </p>
               <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-                <ButtonLink href="/ingresar?crear=1" variant="lime" size="lg" className="shine w-full sm:w-auto">
-                  Organizar gratis
+                <ButtonLink data-track="cta_organizar" href="/ingresar?crear=1" variant="lime" size="lg" className="shine w-full sm:w-auto">
+                  {days ? "Organizar gratis" : "Organizar mi partido"}
                 </ButtonLink>
                 <ButtonLink href="/eventos" size="lg" variant="ghost" className="w-full border border-white/45 text-white hover:bg-white/15 sm:w-auto">
                   Buscar un partido
                 </ButtonLink>
               </div>
-              <p className="mt-4 text-sm text-white/85">Prueba gratis, sin tarjeta.</p>
+              <p className="mt-4 text-sm text-white/85">{days ? `${freeDaysText(days)}, sin tarjeta.` : "Sin tarjeta y sin comisión por jugador."} En celular y computadora.</p>
             </div>
             <Phone />
           </div>

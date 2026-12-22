@@ -83,7 +83,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                   {court && `, ${court}`}
                 </p>
                 {location && <p className="text-muted-fg">{location}</p>}
-                <a className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary underline underline-offset-4" href={mapsLink(event)} target="_blank" rel="noreferrer">
+                <a className="mt-1 inline-flex items-center gap-1.5 text-sm font-bold text-primary underline underline-offset-4" data-track="abrir_maps" href={mapsLink(event)} target="_blank" rel="noreferrer">
                   <Navigation className="size-4" aria-hidden /> Cómo llegar
                 </a>
               </div>

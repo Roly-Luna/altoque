@@ -5,10 +5,13 @@ import { PLAN_LABELS, type Plan } from "@/lib/validators";
 import { IconTile, cn, type Tone } from "./ui";
 
 const INFO: Record<Plan, { icon: typeof Crown; tone: Tone; unit: string; text: string; points: string[] }> = {
-  MONTH: { icon: Crown, tone: "green", unit: "al mes", text: "Para quien arma partidos cada semana.", points: ["Versus ilimitados", "Torneos ilimitados", "Finanzas por día, semana y mes"] },
+  MONTH: { icon: Crown, tone: "green", unit: "al mes", text: "Para quien arma partidos cada semana.", points: ["Versus ilimitados", "Torneos ilimitados", "No se renueva solo: pagas si quieres seguir"] },
   EVENT: { icon: CalendarDays, tone: "sky", unit: "por versus", text: "Para una pichanga de vez en cuando.", points: ["Crea 1 versus, cuando quieras", "No vence", "Se devuelve si lo eliminas antes de jugarse"] },
-  TOURNAMENT: { icon: Trophy, tone: "violet", unit: "por torneo", text: "Para un campeonato puntual.", points: ["Crea 1 torneo de hasta 16 equipos", "Calendario y tabla en vivo", "No vence"] },
+  TOURNAMENT: { icon: Trophy, tone: "violet", unit: "por torneo", text: "Para un campeonato puntual.", points: ["Crea 1 torneo de hasta 16 equipos", "No vence", "Se devuelve si lo eliminas antes de jugarse"] },
 };
+
+/** Hasta este precio el plan mensual se muestra como «Precio de lanzamiento»; si la empresa lo sube, el aviso desaparece. */
+const LAUNCH_MONTH_CENTS = 1500;
 
 export function PlanCards({ prices, action }: { prices: Record<Plan, number>; action: (plan: Plan) => ReactNode }) {
   // Desde cuántos eventos conviene el plan mensual.
@@ -29,6 +32,7 @@ export function PlanCards({ prices, action }: { prices: Record<Plan, number>; ac
               <span className="font-display text-4xl font-extrabold tabular">{formatMoney(prices[plan]).replace(/\.00$/, "")}</span>{" "}
               <span className="text-muted-fg">{info.unit}</span>
             </p>
+            {main && prices.MONTH <= LAUNCH_MONTH_CENTS && <p className="mt-1 text-sm font-bold text-ok">Precio de lanzamiento</p>}
             <p className="mt-1 text-sm text-muted-fg">{info.text}</p>
             <ul className="mb-6 mt-4 space-y-2 text-sm">
               {info.points.map((p) => (

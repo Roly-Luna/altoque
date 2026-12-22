@@ -141,7 +141,7 @@ export default async function PaymentStatusPage({ params }: { params: Promise<{ 
 
         {event && (
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <a href={mapsLink(event)} target="_blank" rel="noreferrer" className={buttonClasses("outline")}>
+            <a data-track="abrir_maps" href={mapsLink(event)} target="_blank" rel="noreferrer" className={buttonClasses("outline")}>
               <Navigation className="size-4" aria-hidden /> Cómo llegar
             </a>
             <CopyLinkButton label="Copiar link de este pago" />

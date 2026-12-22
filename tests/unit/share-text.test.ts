@@ -12,6 +12,12 @@ describe("mensajes para WhatsApp", () => {
     expect(decodeURIComponent(link.split("text=")[1]!)).toBe("⚽ 🗓️ Hola");
   });
 
+  it("marca solo nuestros links para saber cuántos llegan por WhatsApp", () => {
+    const read = (text: string) => decodeURIComponent(whatsappLink(text).split("text=")[1]!);
+    expect(read("Entra:\nhttps://x.app/e/pichanga-1\nhttps://maps.app.goo.gl/abc")).toBe("Entra:\nhttps://x.app/e/pichanga-1?de=wa\nhttps://maps.app.goo.gl/abc");
+    expect(read("https://x.app/t/copa")).toBe("https://x.app/t/copa?de=wa");
+  });
+
   it("formatea día y horas como en los grupos", () => {
     expect(shoutDay(start)).toBe("VIERNES 18/12/26");
     expect(friendlyHours(start, end)).toBe("8 a 9 pm");

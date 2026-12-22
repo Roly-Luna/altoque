@@ -184,11 +184,11 @@ describe("prueba gratis configurable", () => {
     const days = async (id: string) =>
       (await queryOne<{ d: number }>(`SELECT round(extract(epoch FROM trial_ends_at - created_at) / 86400)::int AS d FROM organizers WHERE id = $1`, [id]))!.d;
     expect(await days(created.id)).toBe(10);
-    expect(await days(before.id)).toBe(30);
-    const { trialsUpdated } = await updateSettings({ ...base, trialDays: 15, applyToTrials: true });
-    expect(trialsUpdated).toBeGreaterThan(0);
     expect(await days(before.id)).toBe(15);
-    await updateSettings({ ...base, trialDays: 30, applyToTrials: false });
+    const { trialsUpdated } = await updateSettings({ ...base, trialDays: 20, applyToTrials: true });
+    expect(trialsUpdated).toBeGreaterThan(0);
+    expect(await days(before.id)).toBe(20);
+    await updateSettings({ ...base, trialDays: 15, applyToTrials: false });
   });
 
   it("la empresa regala o quita días y regala pases", async () => {

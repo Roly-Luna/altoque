@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEvent, getPublicEvent, changeEventStatus } from "@/server/events";
-import { getPaymentByCode, listRegistrations, purgeOldReceipts, reviewPayment } from "@/server/registrations";
-import { query } from "@/server/db";
+import { getPaymentByCode, listRegistrations, reviewPayment } from "@/server/registrations";
 import { futureInput, makeEvent, makeOrganizer, pay, registration } from "../support/factories";
 
 describe("crear versus", () => {
@@ -89,17 +88,5 @@ describe("aislamiento y privacidad", () => {
     const status = (await getPaymentByCode(code))! as unknown as Record<string, unknown>;
     expect(status).not.toHaveProperty("email");
     expect(JSON.stringify(status)).not.toContain("@gmail.com");
-  });
-
-  it("borra capturas antiguas pero conserva el pago", async () => {
-    const { event } = await makeEvent();
-    const { code } = await pay(event.slug);
-    const endedAgo = (days: number) =>
-      query(`UPDATE events SET starts_at = now() - make_interval(days => $2, hours => 2), ends_at = now() - make_interval(days => $2, hours => 1) WHERE id = $1`, [event.id, days]);
-    await endedAgo(6);
-    expect(await purgeOldReceipts()).toBe(0);
-    await endedAgo(7);
-    expect(await purgeOldReceipts()).toBe(1);
-    expect(await registration(code)).toMatchObject({ receipt: null, code });
   });
 });

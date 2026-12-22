@@ -1,9 +1,9 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
 import { AppError, invalidState, notFound } from "./errors";
+import { trackAction } from "./metrics";
 import { randomCode } from "./ids";
 import { assertUuid, parse } from "./validate";
-import { env } from "./env";
 import { checkoutSchema, lineupSchema, manualPlayersSchema, registrationUpdateSchema, reviewSchema } from "@/lib/validators";
 import { formatMoney, guestNames } from "@/lib/format";
 import { operationKey } from "@/lib/receipt-parse";
@@ -51,7 +51,7 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
   const data = parse(checkoutSchema, input);
   const guests = guestNames(data.guests, data.spots);
   try {
-    return await transaction(async (client) => {
+    const sent = await transaction(async (client) => {
       // Bloquea el evento: dos pagos simultáneos no pueden tomar el mismo cupo.
       const { rows } = await client.query<{
         id: string;
@@ -142,6 +142,8 @@ export async function submitPayment(slug: string, input: unknown, receipt: { buf
       if (replaced.length) await client.query(`DELETE FROM registrations WHERE id = ANY($1::uuid[])`, [replaced]);
       return { code: inserted.rows[0]!.code };
     });
+    await trackAction("pago_enviado");
+    return sent;
   } catch (error) {
     if (isUniqueViolation(error, "registrations_operation_unique")) {
       throw new AppError("CONFLICT", "Ese número de operación ya fue registrado. Revisa tu captura.", {
@@ -332,6 +334,7 @@ export async function reviewPayment(organizerId: string, registrationId: string,
     if (!exists) throw notFound("El pago");
     throw invalidState("Este pago ya fue revisado.");
   }
+  if (decision === "approve") await trackAction("pago_aprobado");
   return updated;
 }
 
@@ -343,20 +346,4 @@ export async function getReceipt(organizerId: string, registrationId: string) {
   );
   if (!row?.receipt || !row.receipt_mime) throw notFound("El comprobante");
   return { buffer: row.receipt, mime: row.receipt_mime };
-}
-
-/**
- * Borra las capturas de eventos que terminaron hace más de RECEIPT_RETENTION_DAYS días, de todos los
- * organizadores (el registro del pago se conserva). Corre al abrir cualquier panel: sin tareas programadas.
- */
-export async function purgeOldReceipts() {
-  const rows = await query<{ id: string }>(
-    `UPDATE registrations r SET receipt = NULL, receipt_mime = NULL
-       FROM events e
-      WHERE r.event_id = e.id AND r.receipt IS NOT NULL
-        AND e.ends_at < now() - make_interval(days => $1)
-      RETURNING r.id`,
-    [env().RECEIPT_RETENTION_DAYS],
-  );
-  return rows.length;
 }

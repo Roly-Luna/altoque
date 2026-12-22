@@ -24,7 +24,7 @@ async function reload(o: Organizer): Promise<Organizer> {
 describe("planes", () => {
   beforeEach(async () => void (await updateSettings(settings)));
 
-  it("durante el mes gratis se crea sin límite y después se pide un plan", async () => {
+  it("durante la prueba gratis se crea sin límite y después se pide un plan", async () => {
     const free = await makeOrganizer();
     await createEvent(free, futureInput());
     await expect(createEvent(await expired(), futureInput())).rejects.toMatchObject({ code: "PLAN_REQUIRED" });
@@ -50,7 +50,7 @@ describe("planes", () => {
   it("pagar durante la prueba suma el mes al final, sin perder días", async () => {
     const o = await makeOrganizer();
     await reviewPlanPayment((await pay(o, "MONTH", 2900))!.id, { decision: "approve" });
-    expect(planStatus(await reload(o)).daysLeft).toBeGreaterThanOrEqual(57);
+    expect(planStatus(await reload(o)).daysLeft).toBeGreaterThanOrEqual(43);
   });
 
   it("un pase sirve para un versus y se devuelve si se elimina antes de jugarse", async () => {

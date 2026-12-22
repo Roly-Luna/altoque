@@ -1,6 +1,7 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
 import { AppError, invalidState, notFound } from "./errors";
+import { trackAction } from "./metrics";
 import { assertUuid, parse } from "./validate";
 import { parseMoneyToCents, formatMoney } from "@/lib/format";
 import { planStatus } from "@/lib/plan-status";
@@ -35,6 +36,15 @@ export async function getSettings(): Promise<Settings> {
 export async function trialDays(): Promise<number> {
   const row = await queryOne<{ trial_days: number | null }>(`SELECT trial_days FROM app_settings WHERE id = 1`);
   return row?.trial_days ?? env().TRIAL_DAYS;
+}
+
+/**
+ * Días gratis para mostrar en la web. null = no se sabe (al compilar, o si la base de datos falla):
+ * la página usa entonces un texto que vale siempre, en vez de un número que podría ser falso.
+ */
+export async function publicTrialDays(): Promise<number | null> {
+  if (process.env.NEXT_PHASE === "phase-production-build") return null;
+  return trialDays().catch(() => null);
 }
 
 export const planPrices = (s: Settings): Record<Plan, number> => ({
@@ -110,7 +120,7 @@ export async function requirePass(client: Client, organizer: Organizer, pass: Pa
   if (!canCharge(rows[0]!)) return false;
   throw new AppError(
     "PLAN_REQUIRED",
-    `Tu prueba gratis terminó. Elige el plan mensual o un pase por ${pass === "EVENT" ? "versus" : "torneo"} en «Mi plan» para seguir creando.`,
+    `Para seguir creando, elige el plan mensual o un pase por ${pass === "EVENT" ? "versus" : "torneo"} en «Mi plan».`,
   );
 }
 
@@ -144,11 +154,13 @@ export async function submitPlanPayment(organizer: Organizer, input: unknown, re
     });
   }
   try {
-    return await queryOne<{ id: string }>(
+    const sent = await queryOne<{ id: string }>(
       `INSERT INTO subscription_payments (organizer_id, plan, amount_cents, method, operation_number, receipt, receipt_mime)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
       [organizer.id, data.plan, price, data.method, data.operationNumber, receipt.buffer, receipt.mime],
     );
+    await trackAction("plan_enviado");
+    return sent;
   } catch (error) {
     if (isUniqueViolation(error, "subscription_payments_one_pending")) throw new AppError("CONFLICT", "Ya tienes un pago en revisión. Espera a que lo confirmemos.");
     if (isUniqueViolation(error)) throw new AppError("CONFLICT", "Ese número de operación ya fue registrado. Revisa tu captura.", { operationNumber: "Ya registrado" });
@@ -253,9 +265,4 @@ export async function adminSummary() {
             (SELECT COALESCE(sum(amount_cents),0)::int FROM subscription_payments
               WHERE status = 'APPROVED' AND reviewed_at >= date_trunc('month', now() AT TIME ZONE 'America/Lima') AT TIME ZONE 'America/Lima') AS month_cents`,
   ))!;
-}
-
-/** Borra las capturas de suscripciones revisadas hace más de 60 días (el registro se conserva). */
-export async function purgePlanReceipts() {
-  await query(`UPDATE subscription_payments SET receipt = NULL, receipt_mime = NULL WHERE receipt IS NOT NULL AND reviewed_at < now() - interval '60 days'`);
 }
