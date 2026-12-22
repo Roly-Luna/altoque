@@ -18,6 +18,7 @@ export function ShareButtons({ url, text, title = "Comparte el link con tu grupo
       </details>
       <div className="flex flex-wrap gap-2 [&>button]:border-lime-fg/40 [&>button]:bg-transparent [&>button]:text-lime-fg [&>button:hover]:bg-white/50">
         <a
+          data-track="compartir"
           href={whatsappLink(text)}
           target="_blank"
           rel="noreferrer"

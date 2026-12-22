@@ -195,7 +195,7 @@ export function RosterCard({
             <ActionBody icon={UserPlus} tone="sky" label="Agregar jugador" help="Te pagó directo o aún no paga" />
           </button>
         )}
-        <a href={whatsappLink(text)} target="_blank" rel="noreferrer" className={actionClasses()}>
+        <a data-track="compartir" href={whatsappLink(text)} target="_blank" rel="noreferrer" className={actionClasses()}>
           <ActionBody icon={MessageCircle} label="Enviar lista" help="Al grupo de WhatsApp" />
         </a>
       </div>

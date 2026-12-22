@@ -57,6 +57,20 @@ export default function PrivacyPage() {
         <li>Tu número de Yape o Plin, el nombre del titular y tu QR: se muestran a los jugadores para que te paguen.</li>
         <li>La captura con la que pagas tu plan: para confirmar que el pago llegó.</li>
       </ul>
+      <h3>Cómo medimos el uso</h3>
+      <p>
+        Contamos de forma anónima cuántas personas entran, qué páginas y botones usan, desde qué tipo de equipo, de qué red llegan y si algo falla. Así
+        sabemos qué mejorar. <strong>No usamos cookies para esto ni seguimos a nadie entre un día y otro.</strong>
+      </p>
+      <ul>
+        <li>
+          Para no contar dos veces a la misma persona creamos una huella que cambia cada día y no dice quién eres. No guardamos tu dirección de
+          internet (IP). La huella se borra a los 90 días.
+        </li>
+        <li>Si la página falla, guardamos el error sin tus datos. Se borra 30 días después de la última vez que ocurrió.</li>
+        <li>Si organizas, también anotamos qué días usaste tu panel.</li>
+        <li>Si tu navegador pide que no te midan, no contamos tus visitas ni tus toques.</li>
+      </ul>
       <p>No pedimos tu DNI, tu dirección ni datos de tu banco. Nunca te pediremos tus claves de Yape, Plin o del banco.</p>
 
       <h2>3. Quién ve tus datos</h2>
@@ -92,8 +106,8 @@ export default function PrivacyPage() {
 
       <h2>5. Cuánto tiempo los guardamos</h2>
       <ul>
-        <li>Las capturas de pago de los jugadores se borran automáticamente 7 días después del partido.</li>
-        <li>Las capturas de pago de los planes se borran 60 días después de revisarlas.</li>
+        <li>Las capturas de pago de los jugadores, la foto de la cancha y los logos se borran automáticamente 7 días después del partido o torneo.</li>
+        <li>Las capturas de pago de los planes se borran 7 días después de revisarlas.</li>
         <li>
           El registro del pago (nombre, monto, medio y número de operación) se guarda mientras la cuenta de quien organiza exista, porque es su
           historial de cobros.

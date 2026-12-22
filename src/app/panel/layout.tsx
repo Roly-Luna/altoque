@@ -26,7 +26,7 @@ function PlanBanner({ plan }: { plan: ReturnType<typeof planStatus> }) {
   const view = {
     trial: { icon: Gift, text: `Prueba gratis: te ${plan.daysLeft === 1 ? "queda" : "quedan"} ${left}.`, link: "Ver planes", style: ending ? "bg-warn-soft text-warn" : "bg-primary-soft text-ok" },
     month: { icon: Clock, text: `Tu plan vence en ${left}.`, link: "Renovar", style: "bg-warn-soft text-warn" },
-    none: { icon: Lock, text: "Tu prueba gratis terminó. Tus versus siguen activos.", link: "Elegir un plan", style: "bg-warn-soft text-warn" },
+    none: { icon: Lock, text: "No tienes un plan activo. Lo que ya creaste sigue funcionando.", link: "Elegir un plan", style: "bg-warn-soft text-warn" },
   }[plan.kind];
   return (
     <p className={cn("flex flex-wrap items-center justify-center gap-x-2 px-4 py-2 text-center text-sm font-semibold", view.style)}>

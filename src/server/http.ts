@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AppError, isAppError } from "./errors";
 import { readSession, SESSION_COOKIE, type Organizer } from "./session";
 import { originFrom } from "./url";
+import { afterResponse, recordError } from "./metrics";
 
 // Envoltorio común de las rutas /api: sesión, protección CSRF, errores JSON consistentes.
 
@@ -17,19 +18,22 @@ function assertSameOrigin(req: NextRequest) {
   const site = req.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") throw new AppError("FORBIDDEN", "Solicitud no permitida.");
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host") && origin !== appOrigin(req)) {
+  // «null» u otro origen que no es una dirección: también se rechaza.
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host")) && origin !== appOrigin(req)) {
     throw new AppError("FORBIDDEN", "Solicitud no permitida.");
   }
 }
 
-export function errorResponse(error: unknown) {
+export function errorResponse(error: unknown, path = "/api") {
   if (isAppError(error)) {
     return NextResponse.json(
       { error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } },
       { status: error.status },
     );
   }
-  console.error(JSON.stringify({ level: "error", message: "api.unhandled", error: error instanceof Error ? error.message : String(error) }));
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(JSON.stringify({ level: "error", message: "api.unhandled", error: message }));
+  void afterResponse(() => recordError({ source: "SERVER", message, path }));
   return NextResponse.json({ error: { code: "INTERNAL", message: "Ocurrió un error. Inténtalo de nuevo." } }, { status: 500 });
 }
 
@@ -47,7 +51,7 @@ export function publicRoute<P extends Params = Params>(handler: (ctx: Ctx<P>) =>
       const result = await handler({ req, params: await context.params });
       return result instanceof Response ? result : NextResponse.json({ data: result ?? null }, { status: req.method === "POST" ? 201 : 200 });
     } catch (error) {
-      return errorResponse(error);
+      return errorResponse(error, new URL(req.url).pathname);
     }
   };
 }

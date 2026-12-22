@@ -17,9 +17,9 @@ describe("cuentas de organizadoras (Google)", () => {
     await expect(signInWithGoogle({ sub: "g-2", email: "ana@gmail.com", name: "Otra" })).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
-  it("inicia una prueba gratuita de 30 días", async () => {
+  it("inicia una prueba gratuita de 15 días", async () => {
     const { id } = await signInWithGoogle({ sub: "g-3", email: "eva@gmail.com", name: "Eva" });
     const [row] = await query<{ days: number }>(`SELECT round(extract(epoch FROM trial_ends_at - now()) / 86400)::int AS days FROM organizers WHERE id = $1`, [id]);
-    expect(row!.days).toBe(30);
+    expect(row!.days).toBe(15);
   });
 });

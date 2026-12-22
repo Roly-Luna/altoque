@@ -6,6 +6,9 @@ import "server-only";
 // Una variable ausente o mal escrita NUNCA debe tumbar una página: se usa un valor seguro
 // y el problema se informa en /api/health (solo el nombre de la variable, nunca su valor).
 
+/** Correo del dueño: siempre administra /admin, aunque falte OWNER_EMAILS. Solo vale confirmado (ver session.ts). */
+const OWNER_EMAIL = "roly.lunat@gmail.com";
+
 const read = (name: string) => process.env[name]?.trim() || undefined;
 const days = (name: string, fallback: number) => {
   const n = Number(read(name) ?? fallback);
@@ -54,7 +57,7 @@ export interface Env {
   /** Autenticación administrada de Amplify (correo y contraseña). */
   BACKEND_URL?: string;
   BACKEND_KEY?: string;
-  /** Correos con acceso a /admin. */
+  /** Correos con acceso a /admin: los de la variable y, siempre, el del dueño. */
   OWNER_EMAILS: string[];
   ALLOW_DEV_LOGIN: boolean;
   TRIAL_DAYS: number;
@@ -77,10 +80,10 @@ export function env(): Env {
     GOOGLE_CLIENT_SECRET: read("GOOGLE_CLIENT_SECRET"),
     BACKEND_URL: read("AMPLIFY_BACKEND_URL")?.replace(/\/+$/, ""),
     BACKEND_KEY: read("AMPLIFY_BACKEND_PUBLISHABLE_KEY"),
-    OWNER_EMAILS: (read("OWNER_EMAILS") ?? "").toLowerCase().split(/[\s,;]+/).filter(Boolean),
+    OWNER_EMAILS: [...new Set([...(read("OWNER_EMAILS") ?? "").toLowerCase().split(/[\s,;]+/).filter(Boolean), OWNER_EMAIL])],
     // Botones de acceso demo SOLO para pruebas locales. Nunca activarlo en Amplify.
     ALLOW_DEV_LOGIN: read("ALLOW_DEV_LOGIN") === "true",
-    TRIAL_DAYS: days("TRIAL_DAYS", 30),
+    TRIAL_DAYS: days("TRIAL_DAYS", 15),
     RECEIPT_RETENTION_DAYS: days("RECEIPT_RETENTION_DAYS", 7),
     SMTP: smtp(),
     MAIL_CAPTURE_URL: read("MAIL_CAPTURE_URL"),
@@ -97,7 +100,6 @@ export function configIssues(): string[] {
     !e.GOOGLE_CLIENT_ID && "GOOGLE_CLIENT_ID",
     !e.GOOGLE_CLIENT_SECRET && "GOOGLE_CLIENT_SECRET",
     !passwordConfigured() && "AMPLIFY_BACKEND_URL",
-    e.OWNER_EMAILS.length === 0 && "OWNER_EMAILS",
     !!read("APP_URL") && !originOf(read("APP_URL")) && "APP_URL",
   ].filter((v): v is string => !!v);
 }

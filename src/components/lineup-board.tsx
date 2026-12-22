@@ -34,7 +34,7 @@ export function LineupBoard({ eventId, eventName, players, teams }: { eventId: s
   const waiting = inTeam(0);
   const picked = players.find((p) => keyOf(p) === selected);
 
-  async function save(next: Record<string, number>) {
+  async function save(next: Record<string, number>, drawn = false) {
     const before = draft;
     setDraft(next);
     setSelected(null);
@@ -48,7 +48,7 @@ export function LineupBoard({ eventId, eventName, players, teams }: { eventId: s
       lineup.set(p.regId, slots);
     }
     try {
-      await api(`/api/panel/events/${eventId}/equipos`, { method: "PATCH", json: { lineup: [...lineup].map(([id, slots]) => ({ id, teams: slots })) } });
+      await api(`/api/panel/events/${eventId}/equipos`, { method: "PATCH", json: { lineup: [...lineup].map(([id, slots]) => ({ id, teams: slots })), drawn } });
       router.refresh();
     } catch (e) {
       setDraft(before);
@@ -66,7 +66,7 @@ export function LineupBoard({ eventId, eventName, players, teams }: { eventId: s
       players.filter((p) => !p.unpaid),
       teams.length,
     );
-    void save(Object.fromEntries(drawn.flatMap((list, i) => list.map((p) => [keyOf(p), teams[i]!.position]))));
+    void save(Object.fromEntries(drawn.flatMap((list, i) => list.map((p) => [keyOf(p), teams[i]!.position]))), true);
   }
 
   const column = (position: number, title: React.ReactNode, list: RosterPlayer[]) => {
@@ -149,7 +149,7 @@ export function LineupBoard({ eventId, eventName, players, teams }: { eventId: s
       </div>
       {waiting.length < players.length && (
         <div className="flex flex-wrap gap-2">
-          <a href={whatsappLink(message)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm", "bg-[#0b5d3b] text-white hover:bg-[#0e7049]")}>
+          <a data-track="compartir" href={whatsappLink(message)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm", "bg-[#0b5d3b] text-white hover:bg-[#0e7049]")}>
             <MessageCircle className="size-4" aria-hidden /> Enviar equipos
           </a>
           <CopyLinkButton url={message} label="Copiar equipos" icon={Copy} />

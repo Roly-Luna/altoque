@@ -72,7 +72,7 @@ export default function TermsPage() {
 
       <h2>4. Planes de Al Toque Fútbol</h2>
       <ul>
-        <li>Las cuentas nuevas empiezan con una prueba gratis, sin tarjeta. La duración vigente se muestra en tu panel.</li>
+        <li>Las cuentas nuevas pueden empezar con días de prueba gratis, sin tarjeta. La duración vigente está en Precios y en tu panel.</li>
         <li>
           Después, para crear versus o torneos nuevos eliges un plan mensual o un pase por versus o por torneo. Los precios vigentes están en{" "}
           <Link href="/precios">Precios</Link> e incluyen todo lo que pagas: no hay cobros escondidos ni automáticos.

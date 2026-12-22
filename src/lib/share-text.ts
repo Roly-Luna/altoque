@@ -1,9 +1,13 @@
 // Mensajes para WhatsApp (servidor y navegador). *texto* sale en negrita en WhatsApp.
 import { TIME_ZONE, formatMoney } from "./format";
 
-/** Enlace para abrir WhatsApp con el mensaje. api.whatsapp.com conserva los emojis (wa.me los rompe en algunos equipos). */
+/**
+ * Enlace para abrir WhatsApp con el mensaje. api.whatsapp.com conserva los emojis (wa.me los rompe en algunos equipos).
+ * WhatsApp no avisa de dónde viene quien toca el link: «?de=wa» en nuestros links permite contarlo en /admin/metricas.
+ */
 export function whatsappLink(text: string): string {
-  return `https://api.whatsapp.com/send?text=${encodeURIComponent(text.normalize("NFC"))}`;
+  const marked = text.normalize("NFC").replace(/https?:\/\/[^\s/]+\/[et]\/[\w-]+(?=\s|$)/g, "$&?de=wa");
+  return `https://api.whatsapp.com/send?text=${encodeURIComponent(marked)}`;
 }
 
 const parts = (d: Date | string) => {

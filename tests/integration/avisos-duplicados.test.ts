@@ -130,7 +130,8 @@ describe("avisos por correo", () => {
       await updateSettings({ holderName: "Al Toque", yapePhone: "999888777", plinPhone: "", priceMonth: "29", priceEvent: "6", priceTournament: "19" });
       const o = await makeOrganizer();
       const p = await submitPlanPayment(o, { plan: "EVENT", method: "YAPE", operationNumber: "880001", receiptAmountCents: 600 }, JPEG);
-      expect(await notifyPlanPayment(p!.id, ORIGIN)).toBe(1);
+      // La de la variable y la del dueño, que siempre está.
+      expect(await notifyPlanPayment(p!.id, ORIGIN)).toBe(2);
       expect(testOutbox()[0]).toMatchObject({ to: "dueno@altoque.pe", action: { url: `${ORIGIN}/admin` } });
     } finally {
       process.env.OWNER_EMAILS = "";

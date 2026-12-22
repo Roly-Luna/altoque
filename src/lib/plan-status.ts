@@ -1,5 +1,8 @@
 // Estado del plan de un organizador. Lógica pura: la usan el servidor y las pruebas.
 
+/** «15 días gratis». */
+export const freeDaysText = (days: number) => `${days} ${days === 1 ? "día" : "días"} gratis`;
+
 export interface PlanFields {
   trial_ends_at: Date;
   paid_until: Date | null;

@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Banknote, CalendarPlus, Check, ChevronDown, ChevronRight, Hourglass, Lightbulb, Plus, Users } from "lucide-react";
 import { requireOrganizer, type Organizer } from "@/server/session";
 import { listEvents, monthSummary, type EventWithStats } from "@/server/events";
-import { purgeOldReceipts } from "@/server/registrations";
+import { imagesNoticeActive, maybeCleanup } from "@/server/cleanup";
 import { ItemsBrowser, type BrowserItem } from "@/components/items-browser";
 import { listDeleted } from "@/server/deleted";
 import { deletedItem } from "@/lib/browser-items";
-import { ButtonLink, EmptyState, PageHeader, Stat, cn } from "@/components/ui";
+import { Alert, ButtonLink, EmptyState, PageHeader, Stat, cn } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 
 const toItem = (e: EventWithStats, ended: boolean): BrowserItem => {
@@ -34,7 +34,7 @@ const toItem = (e: EventWithStats, ended: boolean): BrowserItem => {
 export default async function PanelHome() {
   const organizer = await requireOrganizer();
   // Limpieza perezosa: libera espacio de la BD sin tareas programadas.
-  await purgeOldReceipts().catch(() => 0);
+  await maybeCleanup();
   const [{ upcoming, past }, month, deleted] = await Promise.all([listEvents(organizer.id), monthSummary(organizer.id), listDeleted(organizer.id, "EVENT")]);
   const pending = [...upcoming, ...past].filter((e) => e.pending_count > 0);
   const items = [...upcoming.map((e) => toItem(e, false)), ...past.map((e) => toItem(e, true)), ...deleted.map(deletedItem)];
@@ -48,6 +48,11 @@ export default async function PanelHome() {
         </ButtonLink>
       </PageHeader>
 
+      {imagesNoticeActive() && started && (
+        <Alert tone="info">
+          Desde el 29 de diciembre, las fotos y los logos se borrarán 7 días después de cada partido o torneo. Si quieres guardar alguno, descárgalo antes. Tus pagos y montos se conservan.
+        </Alert>
+      )}
       {!started && <FirstSteps organizer={organizer} />}
       <QuickGuide open={!started} />
 

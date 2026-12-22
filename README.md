@@ -5,7 +5,7 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 - **Organizadores** entran con Google o con correo y contraseña (una cuenta por correo), crean o **reutilizan** versus y torneos, validan los pagos y ven sus finanzas.
 - **Jugadores** no crean cuenta: encuentran el versus en `/eventos` o por su link, ponen sus datos, eligen cuántos juegan (los invitados sin nombre quedan como «Invitado 1, 2…»), pagan con Yape o Plin y suben la captura.
 - **Sin reservas**: el cupo solo se ocupa al enviar el pago. Si se rechaza, se libera.
-- **Primer mes gratis** (`TRIAL_DAYS`). Después, plan mensual o pase por versus o torneo, pagado por Yape o Plin a la empresa.
+- **15 días gratis** para las cuentas nuevas. Después, plan mensual o pase por versus o torneo, pagado por Yape o Plin a la empresa.
 
 ## Funciones
 
@@ -50,7 +50,7 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 **Torneo en vivo.** «Empezar en vivo» pone el partido 0 – 0 y corre el horario para que empiece ahora; «+ Gol» y «−» actualizan el marcador y «Terminar partido» lo cierra (el partido en vivo no cuenta en la tabla hasta terminar). El día del torneo, la página pública muestra el partido en juego con minuto y tiempo restante, el próximo partido y un aviso «¡GOOOL!», y se actualiza sola. El horario se ajusta con «Empieza ahora», ±1 min, +5 min o «A tiempo», y «Reiniciar resultados» limpia las pruebas.
 
-**Prueba gratis.** La empresa elige en Ajustes cuántos días gratis tienen las cuentas nuevas (si no, `TRIAL_DAYS`) y puede aplicarlo a quienes están en prueba ahora. En Organizadores, «Ajustar» regala o quita días y regala pases.
+**Prueba gratis.** La empresa elige en Ajustes cuántos días gratis tienen las cuentas nuevas (15 al inicio; `TRIAL_DAYS` solo se usa si falta ese ajuste) y puede aplicarlo a quienes están en prueba ahora. Quien ya estaba en prueba conserva sus días. En Organizadores, «Ajustar» regala o quita días y regala pases. La portada, `/precios`, `/ingresar` y `/ayuda` muestran el valor real: la portada y la ayuda se rehacen como mucho una vez por minuto y, recién desplegadas, usan un texto sin número hasta la primera actualización.
 
 **Logos.** Se ponen al crear el torneo o versus, o después; en el propio celular se quita el fondo (opcional) y se centra. Sin logo, cada equipo recibe un escudo de forma y color distintos. Al terminar el último partido aparece el podio con una imagen para descargar.
 
@@ -62,11 +62,13 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 | Plan | Precio inicial | Incluye |
 |---|---|---|
-| Mensual | S/ 29 | Versus y torneos ilimitados por un mes |
-| Pase por versus | S/ 6 | Crear 1 versus, no vence |
-| Pase por torneo | S/ 19 | Crear 1 torneo, no vence |
+| Mensual | S/ 15 | Versus y torneos ilimitados por un mes |
+| Pase por versus | S/ 4 | Crear 1 versus, no vence |
+| Pase por torneo | S/ 10 | Crear 1 torneo, no vence |
 
-1. Define `OWNER_EMAILS` con el correo de la empresa. Quien entre con ese correo ya confirmado ve `/admin`.
+Son precios de lanzamiento: el aviso «Precio de lanzamiento» sale mientras el mensual cueste S/ 15 o menos (`plan-cards.tsx`).
+
+1. La cuenta del dueño está fija en `src/server/env.ts` (`OWNER_EMAIL`) y siempre ve `/admin`. Para sumar otras, pon sus correos en `OWNER_EMAILS`. Solo vale entrar con el correo ya confirmado (Google o contraseña).
 2. En `/admin/ajustes` registra el Yape o Plin de la empresa y, si quieres, cambia los precios. **Mientras no haya un número registrado, no se cobra a nadie.**
 3. El organizador paga, sube su captura en `/panel/plan` y el pago aparece en `/admin`. Al aprobarlo, el plan se activa.
 
@@ -134,7 +136,7 @@ Flujo: trabajar en `feat/...` → merge a `dev` (se despliega en preview) → me
 |---|---|
 | `already-applied migration … is missing` | A la rama le falta una migración que esa base ya aplicó. Recupera el archivo con el mismo nombre y contenido. |
 | *Create deployment* falla en `preview` sin dar motivo | Sube un commit a la rama: preview se despliega solo con cada push. |
-| Se ve el diseño antiguo | Recarga con Cmd + Shift + R. El navegador guarda la portada y `/ayuda` hasta 1 hora. |
+| Se ve el diseño antiguo | Recarga con Cmd + Shift + R. El navegador puede guardar las páginas fijas hasta 1 hora. |
 | Cambiaste una variable y no hace efecto | Falta un despliegue nuevo. Revisa `/api/health`. |
 | Hay que volver atrás | *Instant rollback* recupera la web, pero no deshace los cambios de la base de datos. |
 | La base no responde tras días sin uso | En el plan Basic se pausa a los 7 días de inactividad. Reactívala con `aws amplifygen3 backend resume`. |
@@ -151,12 +153,15 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
    ```
 4. **Variables por entorno.** Repite con `--env preview` y la URL de preview:
    ```bash
-   aws amplifygen3 var set OWNER_EMAILS <correo-de-la-empresa> --env production
    aws amplifygen3 var set AUTH_SECRET "$(openssl rand -hex 32)" --secret --env production
    aws amplifygen3 var set GOOGLE_CLIENT_ID <id> --env production
    aws amplifygen3 var set GOOGLE_CLIENT_SECRET <secreto> --secret --env production
    ```
    **Opcionales** (sin ellas la app funciona; `/api/health` muestra `features`):
+   ```bash
+   # Más cuentas con acceso a /admin, además del dueño (separadas por coma).
+   aws amplifygen3 var set OWNER_EMAILS <otro-correo> --env production
+   ```
    ```bash
    # Correos de avisos de pagos. Ej. con Gmail: activa la verificación en 2 pasos y crea una
    # «contraseña de aplicación» en myaccount.google.com/apppasswords (no es tu contraseña normal).
@@ -182,22 +187,33 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
 
 6. **Correo y contraseña.** No hay nada que configurar: el bloque `backend.auth` de `amplify.jsonc` lo activa en el deploy. Amplify envía los correos de confirmación y de cambio de contraseña, con un límite aproximado de 100 por día por cuenta.
 
+### Métricas y errores
+
+- **`/admin/metricas`**: uso de la app (visitas, cuentas, versus, torneos y pagos).
+- **`/admin/errores`**: errores del servidor y del navegador, agrupados.
+- **Consola de Amplify → Monitoring → Hosting compute logs**: el registro completo del servidor.
+- **Consola de Amplify → Monitoring → Metrics**: tráfico y errores 4xx/5xx.
+
 ### Costo (plan Basic de Amplify)
 
 Para no salir del plan gratuito:
 
-- Hay solo 9 tablas propias (`event_finance_archive` viene de una versión anterior y no se usa). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
-- Las capturas se comprimen en el navegador a unos 100 KB y se borran 7 días después del versus (`RECEIPT_RETENTION_DAYS`). El registro del pago se conserva.
-- No hay tareas programadas: la limpieza corre cuando cualquier organizador abre su panel.
+- Hay pocas tablas propias (`event_finance_archive` viene de una versión anterior y no se usa). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
+- Las capturas se comprimen en el navegador a unos 100 KB.
+- **Limpieza** (`src/server/cleanup.ts`): 7 días después del versus o torneo (`RECEIPT_RETENTION_DAYS`) se borran solo las imágenes: capturas, foto de la cancha y logos (queda el escudo de respaldo). Las capturas de planes, 7 días después de revisarlas. Versus, torneos, pagos, montos y el QR de cobro se conservan.
+- También se podan las métricas: visitas a los 90 días, errores 30 días después de la última vez, actividad de organizadores a los 400 días y contadores a los 2 años.
+- No hay tareas programadas: la limpieza corre al abrir un panel, como mucho una vez por hora por instancia.
 - Las fotos de cancha (hasta 300 KB) y los logos (hasta 60 KB) se comprimen en el navegador.
 - El QR, las fotos y los logos se sirven con caché de CDN.
 - La lectura de capturas (OCR) corre en el celular del jugador, no en el servidor.
+
+> El borrado de fotos, logos y capturas de planes empieza el 29/12/2026 (`IMAGES_FROM` en `src/server/cleanup.ts`); hasta entonces el panel lo avisa. Un torneo con partidos pendientes conserva sus logos hasta 60 días.
 
 ## Seguridad
 
 - **Sesión:** cookie `HttpOnly` firmada; no se usa LocalStorage. Se invalida subiendo `session_version`.
 - **Contraseñas:** las guarda el servicio de cuentas de Amplify (Better Auth) como hash en la base de datos de la app, nunca en claro. Mínimo 10 caracteres, con correo confirmado. Cambiarla cierra las sesiones abiertas.
-- **Empresa:** `/admin` y su API exigen que el correo de la sesión esté en `OWNER_EMAILS`.
+- **Empresa:** `/admin` y su API exigen que la sesión sea del dueño o de un correo de `OWNER_EMAILS`, siempre confirmado.
 - **Propiedad de los datos:** `organizer_id` siempre sale de la sesión, nunca del navegador.
 - **CSRF:** las mutaciones exigen el header `x-altoque` y validan el origen.
 - **Páginas públicas:** no exponen correos, correos de jugadores ni capturas.

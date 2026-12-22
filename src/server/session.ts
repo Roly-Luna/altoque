@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { env } from "./env";
 import { sessionSecret } from "./secret";
 import { queryOne } from "./db";
+import { afterResponse, touchOrganizer } from "./metrics";
 
 // Sesión sin tabla: cookie HttpOnly firmada con HMAC (AUTH_SECRET). Ahorra escrituras en la BD.
 // Para cerrar todas las sesiones de una organizadora se incrementa organizers.session_version.
@@ -76,14 +77,18 @@ export interface Organizer {
 export async function readSession(token: string | undefined): Promise<Organizer | null> {
   const payload = await decodeSigned<Payload>(token);
   if (!payload || typeof payload.o !== "string" || payload.e < Date.now()) return null;
-  const row = await queryOne<Omit<Organizer, "is_owner">>(
+  const row = await queryOne<Omit<Organizer, "is_owner"> & { confirmed: boolean }>(
     `SELECT id, email, name, holder_name, yape_phone, plin_phone, octet_length(qr_image) AS qr_v, trial_ends_at,
-            paid_until, event_credits, tournament_credits
+            paid_until, event_credits, tournament_credits,
+            (google_sub IS NOT NULL OR auth_user_id IS NOT NULL) AS confirmed
        FROM organizers WHERE id = $1 AND session_version = $2`,
     [payload.o, payload.v],
   );
-  // El correo siempre está verificado (por Google o por el enlace de confirmación), así que identifica a la dueña.
-  return row && { ...row, is_owner: env().OWNER_EMAILS.includes(row.email) };
+  if (!row) return null;
+  // Google y la contraseña solo enlazan la cuenta con el correo ya confirmado. Una cuenta de la versión anterior,
+  // sin ninguno de los dos, nunca es de la empresa aunque tenga su correo.
+  const { confirmed, ...organizer } = row;
+  return { ...organizer, is_owner: confirmed && env().OWNER_EMAILS.includes(row.email) };
 }
 
 export async function currentOrganizer(): Promise<Organizer | null> {
@@ -95,6 +100,7 @@ export async function currentOrganizer(): Promise<Organizer | null> {
 export async function requireOrganizer(): Promise<Organizer> {
   const organizer = await currentOrganizer();
   if (!organizer) redirect("/ingresar");
+  await afterResponse(() => touchOrganizer(organizer.id));
   return organizer;
 }
 

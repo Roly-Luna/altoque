@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "./ui";
 
-/** Foto completa, sin recortar, sea cual sea su tamaño. Al tocarla se abre en grande. */
+/** Foto completa, sin recortar, sea cual sea su tamaño. Al tocarla se abre en grande. Si ya se borró, no ocupa espacio. */
 export function PhotoView({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [open, setOpen] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+  if (missing === src) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={`Ver en grande: ${alt}`} className={cn("group relative block w-full overflow-hidden bg-[#04331d]", className)}>
@@ -14,7 +16,7 @@ export function PhotoView({ src, alt, className }: { src: string; alt: string; c
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-2xl" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} className="relative mx-auto max-h-80 w-full object-contain sm:max-h-[26rem]" />
+        <img src={src} alt={alt} onError={() => setMissing(src)} className="relative mx-auto max-h-80 w-full object-contain sm:max-h-[26rem]" />
         <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-sm font-bold text-white transition group-hover:bg-black/80">
           <Maximize2 className="size-4" aria-hidden /> Ver en grande
         </span>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Lock, Minus, Plus, Smartphone } from "lucide-react";
 import { Alert, Button, Field, Input, cn } from "./ui";
+import { trackAction } from "./metrics-beacon";
 import { PayTo, type Payee } from "./pay-to";
 import { ReceiptField, useReceipt } from "./receipt-reader";
 import { api, ApiError } from "@/lib/api";
@@ -59,6 +60,19 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
 
   const total = priceCents * spots;
   const receipt = useReceipt(total, aiReader ? `/api/e/${slug}/captura` : undefined);
+  // Métricas: cada paso se cuenta una sola vez por visita.
+  const counted = useRef(new Set<string>());
+  function countOnce(action: "empezo_pago" | "eligio_captura") {
+    if (counted.current.has(action)) return;
+    counted.current.add(action);
+    trackAction(action);
+  }
+  const hasReceipt = !!receipt.file;
+  useEffect(() => {
+    if (!hasReceipt) return;
+    countOnce("empezo_pago");
+    countOnce("eligio_captura");
+  }, [hasReceipt]);
   const person = checkoutSchema.safeParse({ fullName, email, spots: 1, method, operationNumber: "0000", receiptAmountCents: 1, acceptTerms: true });
   const label = method === "YAPE" ? "Yape" : "Plin";
   const current = !person.success ? 1 : !receipt.file ? 2 : !receipt.ready ? 3 : 4;
@@ -134,7 +148,7 @@ export function CheckoutForm({ slug, priceCents, free, payee, aiReader }: Props)
   }
 
   return (
-    <form onSubmit={submit} noValidate className="stagger space-y-4">
+    <form onSubmit={submit} onChange={() => countOnce("empezo_pago")} noValidate className="stagger space-y-4">
       <HowToPay holder={payee.holderName} />
 
       <Step n={1} title="Tus datos" done={person.success} active={current === 1}>

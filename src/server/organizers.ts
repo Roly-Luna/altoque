@@ -1,6 +1,7 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne } from "./db";
 import { AppError } from "./errors";
+import { trackAction } from "./metrics";
 import { trialDays } from "./plans";
 import { parse } from "./validate";
 import { profileSchema } from "@/lib/validators";
@@ -36,6 +37,7 @@ async function signIn(identity: { column: "google_sub" | "auth_user_id"; id: str
        RETURNING id, session_version`,
       [id, email, name, await trialDays()],
     );
+    await trackAction("registro");
     return { ...created!, created: true };
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
