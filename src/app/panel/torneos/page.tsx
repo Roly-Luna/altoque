@@ -1,9 +1,7 @@
 import { Plus, Trophy } from "lucide-react";
 import { requireOrganizer } from "@/server/session";
-import { listDeleted } from "@/server/deleted";
 import { listTournaments, type TournamentListItem } from "@/server/tournaments";
 import { ItemsBrowser, type BrowserItem } from "@/components/items-browser";
-import { deletedItem } from "@/lib/browser-items";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 
 const toItem = (t: TournamentListItem, ended: boolean): BrowserItem => {
@@ -24,8 +22,8 @@ const toItem = (t: TournamentListItem, ended: boolean): BrowserItem => {
 
 export default async function TournamentsPage() {
   const organizer = await requireOrganizer();
-  const [{ upcoming, past }, deleted] = await Promise.all([listTournaments(organizer.id), listDeleted(organizer.id, "TOURNAMENT")]);
-  const items = [...upcoming.map((t) => toItem(t, false)), ...past.map((t) => toItem(t, true)), ...deleted.map(deletedItem)];
+  const { upcoming, past } = await listTournaments(organizer.id);
+  const items = [...upcoming.map((t) => toItem(t, false)), ...past.map((t) => toItem(t, true))];
   return (
     <div className="space-y-6">
       <PageHeader title="Torneos" text="Pones los equipos y tu reserva; el calendario y la tabla se arman solos.">

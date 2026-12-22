@@ -139,9 +139,6 @@ describe("métricas de la cuenta dueña", () => {
     const { organizerSteps } = await insights(7, NOW);
     expect(organizerSteps.map((s) => s.value)).toEqual([40, 4, 3, 2, 1]);
     expect(organizerSteps[4]).toMatchObject({ waiting: 1 });
-    // Quien borró su versus sí había creado uno.
-    await query(`INSERT INTO deleted_items (organizer_id, kind, name, venue, starts_at, ends_at) VALUES ($1, 'EVENT', 'x', 'y', now(), now())`, [d.id]);
-    expect((await insights(7, NOW)).organizerSteps.map((s) => s.value)).toEqual([40, 4, 4, 2, 1]);
   });
 
   it("embudo de jugadores: desde que se miden las visitas y sin los agregados a mano", async () => {
@@ -170,24 +167,22 @@ describe("métricas de la cuenta dueña", () => {
     const big = await event(o.id, "12-11", { name: "Grande", capacity: 10, reserved: 5, district: "surco", modality: "F7", starts: friday });
     const small = await event(o.id, "12-12", { name: "Chico", capacity: 4, district: " Surco ", modality: "F7", starts: friday, price: 1000 });
     await event(o.id, "12-13", { capacity: 4, district: "Lince", starts: at("12-19", "23:00"), price: 1000 });
-    const canceled = await event(o.id, "12-14", { status: "CANCELED", starts: friday, price: 1000 });
     await event(o.id, "12-05", { district: "Lince" });
     await paid(o.id, big, "12-12", { spots: 3 });
     await paid(o.id, big, "12-05", { spots: 1 }); // del periodo anterior: suma al llenado, no a los inscritos
     await paid(o.id, small, "12-12", { spots: 4 });
-    await paid(o.id, canceled, "12-14", { spots: 6 });
     const { topEvents, repeated } = await insights(7, NOW);
     expect(topEvents.map((e) => [e.name, e.players, e.filled])).toEqual([["Chico", 4, 100], ["Grande", 3, 90]]);
-    expect(repeated.districts).toEqual([{ label: "Surco", count: 2 }, { label: "Lince", count: 1 }, { label: null, count: 1 }]);
-    expect(repeated.modalities).toEqual([{ label: "F7", count: 2 }, { label: null, count: 2 }]);
-    expect(repeated.prices).toEqual([{ cents: 1000, count: 3 }, { cents: 1500, count: 1 }]);
-    expect(repeated.slots).toEqual([{ dow: 4, hour: 20, count: 3 }, { dow: 5, hour: 23, count: 1 }]);
+    expect(repeated.districts).toEqual([{ label: "Surco", count: 2 }, { label: "Lince", count: 1 }]);
+    expect(repeated.modalities).toEqual([{ label: "F7", count: 2 }, { label: null, count: 1 }]);
+    expect(repeated.prices).toEqual([{ cents: 1000, count: 2 }, { cents: 1500, count: 1 }]);
+    expect(repeated.slots).toEqual([{ dow: 4, hour: 20, count: 2 }, { dow: 5, hour: 23, count: 1 }]);
   });
 
   it("canchas más usadas: junta el mismo local, con su mapa y sus campos", async () => {
     const o = await organizer("12-01");
-    const used = async (day: string, venue: string, field: string | null, court: string | null, opts: { district?: string; maps?: string; status?: string } = {}) => {
-      const id = await event(o.id, day, { district: opts.district, status: opts.status });
+    const used = async (day: string, venue: string, field: string | null, court: string | null, opts: { district?: string; maps?: string } = {}) => {
+      const id = await event(o.id, day, { district: opts.district });
       await query(`UPDATE events SET venue = $2, field_label = $3, court_label = $4, maps_url = $5 WHERE id = $1`, [id, venue, field, court, opts.maps ?? null]);
       return id;
     };
@@ -196,7 +191,6 @@ describe("métricas de la cuenta dueña", () => {
     await used("12-12", "La Canchita", "4", "A", { district: "surco" });
     await used("12-12", "La Canchita", null, null, { district: "Surco" });
     await used("12-13", "El Golazo", "2", "4");
-    await used("12-13", "El Golazo", "2", "C", { status: "CANCELED" }); // cancelado: no se usó
     await used("12-09", "El Golazo", "2", "C"); // antes del periodo
     await paid(o.id, first, "12-10", { spots: 3 });
     await paid(o.id, first, "12-10", { spots: 2, status: "PENDING" });

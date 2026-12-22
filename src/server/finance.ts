@@ -9,7 +9,7 @@ export interface FinanceEvent {
   venue: string;
   field_label: string | null;
   court_label: string | null;
-  status: "OPEN" | "CLOSED" | "CANCELED";
+  status: "OPEN" | "CLOSED";
   starts_at: Date;
   ends_at: Date;
   capacity: number;

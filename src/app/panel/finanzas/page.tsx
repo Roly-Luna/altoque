@@ -3,7 +3,7 @@ import { Banknote, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Hourglas
 import { requireOrganizer } from "@/server/session";
 import { financeReport } from "@/server/finance";
 import { IncomeChart } from "@/components/income-chart";
-import { EmptyState, PageHeader, Stat, StatusBadge, cn } from "@/components/ui";
+import { EmptyState, PageHeader, Stat, cn } from "@/components/ui";
 import { addDays, formatCourt, formatDay, formatMoney, formatShortDay, formatTimeRange, limaDateTime, TIME_ZONE, toLimaParts } from "@/lib/format";
 import { PERIODS, type Period } from "@/lib/validators";
 
@@ -128,7 +128,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     <div className="shrink-0 text-right">
                       <p className="font-display text-lg font-extrabold tabular">{formatMoney(e.yape_cents + e.plin_cents + e.direct_cents)}</p>
                       {e.pending_cents > 0 && <p className="text-xs font-semibold text-warn">+{formatMoney(e.pending_cents)} por validar</p>}
-                      {e.status === "CANCELED" && <StatusBadge status="CANCELED" />}
                     </div>
                   </Link>
                 </li>

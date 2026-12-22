@@ -5,27 +5,22 @@ import { requireOrganizer, type Organizer } from "@/server/session";
 import { listEvents, monthSummary, type EventWithStats } from "@/server/events";
 import { imagesNoticeActive, maybeCleanup } from "@/server/cleanup";
 import { ItemsBrowser, type BrowserItem } from "@/components/items-browser";
-import { listDeleted } from "@/server/deleted";
-import { deletedItem } from "@/lib/browser-items";
 import { Alert, ButtonLink, EmptyState, PageHeader, Stat, cn } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
 
 const toItem = (e: EventWithStats, ended: boolean): BrowserItem => {
-  const canceled = e.status === "CANCELED";
   const tags: BrowserItem["tags"] = [];
-  if (canceled) tags.push({ text: "Cancelado", tone: "bad" });
-  else if (!ended && e.status === "CLOSED") tags.push({ text: "Pagos cerrados", tone: "muted" });
+  if (!ended && e.status === "CLOSED") tags.push({ text: "Pagos cerrados", tone: "muted" });
   if (e.pending_count > 0) tags.push({ text: `${e.pending_count} ${e.pending_count === 1 ? "pago" : "pagos"} por validar`, tone: "warn" });
   return {
     id: e.id,
     href: `/panel/eventos/${e.id}`,
-    reuse: ended || canceled ? `/panel/eventos/nuevo?desde=${e.id}` : null,
+    reuse: ended ? `/panel/eventos/nuevo?desde=${e.id}` : null,
     name: e.name,
     venue: e.venue,
     startsAt: e.starts_at.toISOString(),
     endsAt: e.ends_at.toISOString(),
-    // Cancelado: tampoco se juega, pero sus pagos se conservan y se puede abrir.
-    state: canceled ? "deleted" : ended ? "done" : "active",
+    state: ended ? "done" : "active",
     tags,
     progress: { value: e.taken, max: e.capacity, text: `${e.taken} de ${e.capacity} cupos`, note: `${formatMoney(e.approved_cents)} cobrado` },
   };
@@ -35,9 +30,9 @@ export default async function PanelHome() {
   const organizer = await requireOrganizer();
   // Limpieza perezosa: libera espacio de la BD sin tareas programadas.
   await maybeCleanup();
-  const [{ upcoming, past }, month, deleted] = await Promise.all([listEvents(organizer.id), monthSummary(organizer.id), listDeleted(organizer.id, "EVENT")]);
+  const [{ upcoming, past }, month] = await Promise.all([listEvents(organizer.id), monthSummary(organizer.id)]);
   const pending = [...upcoming, ...past].filter((e) => e.pending_count > 0);
-  const items = [...upcoming.map((e) => toItem(e, false)), ...past.map((e) => toItem(e, true)), ...deleted.map(deletedItem)];
+  const items = [...upcoming.map((e) => toItem(e, false)), ...past.map((e) => toItem(e, true))];
   const started = upcoming.length + past.length > 0;
 
   return (

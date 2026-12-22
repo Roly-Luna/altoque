@@ -126,14 +126,13 @@ export function Alert({ tone = "info", children, className }: { tone?: "info" | 
   );
 }
 
-export function StatusBadge({ status }: { status: "PENDING" | "APPROVED" | "REJECTED" | "OPEN" | "CLOSED" | "CANCELED" | "FINISHED" }) {
+export function StatusBadge({ status }: { status: "PENDING" | "APPROVED" | "REJECTED" | "OPEN" | "CLOSED" | "FINISHED" }) {
   const map = {
     PENDING: ["Por validar", "bg-warn-soft text-warn"],
     APPROVED: ["Pagado", "bg-ok-soft text-ok"],
     REJECTED: ["Rechazado", "bg-bad-soft text-bad"],
     OPEN: ["Abierto", "bg-ok-soft text-ok"],
     CLOSED: ["Cerrado", "bg-muted text-muted-fg"],
-    CANCELED: ["Cancelado", "bg-bad-soft text-bad"],
     FINISHED: ["Finalizado", "bg-muted text-muted-fg"],
   } as const;
   const [label, style] = map[status];

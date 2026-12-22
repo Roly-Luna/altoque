@@ -15,7 +15,7 @@ Cobra tus pichangas por Yape o Plin, sin perseguir a nadie.
 | `/e/<slug>` | Página del versus: campo y cancha, Google Maps, foto de la cancha y pago. |
 | `/p/<código>` | Estado del pago para el jugador y la lista de quiénes van. |
 | `/t/<slug>` | Torneo público: marcador en vivo, tabla de posiciones y partidos. |
-| `/panel` | Versus: crear, editar, reutilizar, cerrar, cancelar o eliminar, y aprobar pagos. |
+| `/panel` | Versus: crear, editar, reutilizar, cerrar o eliminar, y aprobar pagos. |
 | `/panel/torneos` | Torneos: equipos con logo opcional, calendario, resultados y tabla. |
 | `/panel/finanzas` | Dinero cobrado por día, semana o mes, con el horario de cada partido. |
 | `/panel/cobros` | Números de Yape y Plin, titular y QR. |
@@ -44,7 +44,7 @@ La lectura hace varias pasadas sobre la captura y separa el «S/» de las cifras
 
 **Quiénes van.** La página del evento y la del pago del jugador muestran la lista con el nombre corto («Carlos R.»), ✅/⏳ y 🧤, sin correos, montos ni capturas. Al aprobar un pago, el correo al jugador incluye esa lista. Los links usan `api.whatsapp.com/send`, que conserva los emojis (`wa.me` los cambiaba por «�» en algunos equipos).
 
-**Cancelar y eliminar** piden confirmación dos veces. Un evento con pagos no se puede eliminar, solo cancelar, para conservar el registro del dinero. De lo eliminado solo queda nombre, lugar y fecha por 90 días (`deleted_items`), para el filtro «Eliminados»; ahí también salen los cancelados.
+**Eliminar** pide confirmación dos veces y es definitivo: borra el versus o torneo de la base de datos con sus jugadores, pagos, capturas y fotos, y su link deja de existir. No queda rastro en el panel, en Finanzas ni en las métricas. No hay «cancelar»: si no se juega, se elimina.
 
 **Torneos.** Todos contra todos, solo ida o ida y vuelta, de 2 a 16 equipos en una cancha. El tiempo por partido es automático según los equipos y la reserva (o se fija a mano), y nunca puede pasarse de la reserva. Ejemplo: 2 horas, 3 equipos, ida y vuelta → 6 partidos de 15 min con 1 min de descanso, 4 por equipo. Con resultados anotados no se pueden cambiar los equipos ni el formato.
 
@@ -198,7 +198,7 @@ Quien creó su cuenta con contraseña en la versión anterior (`20261216230000_a
 
 Para no salir del plan gratuito:
 
-- Hay pocas tablas propias (`event_finance_archive` viene de una versión anterior y no se usa). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
+- Hay pocas tablas propias (`event_finance_archive` y `deleted_items` vienen de versiones anteriores, están vacías y no se usan). La tabla de posiciones, los horarios de los partidos y las finanzas se calculan al vuelo.
 - Las capturas se comprimen en el navegador a unos 100 KB.
 - **Limpieza** (`src/server/cleanup.ts`): 7 días después del versus o torneo (`RECEIPT_RETENTION_DAYS`) se borran solo las imágenes: capturas, foto de la cancha y logos (queda el escudo de respaldo). Las capturas de planes, 7 días después de revisarlas. Versus, torneos, pagos, montos y el QR de cobro se conservan.
 - También se podan las métricas: visitas a los 90 días, errores 30 días después de la última vez, actividad de organizadores a los 400 días y contadores a los 2 años.

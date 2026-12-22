@@ -230,7 +230,6 @@ async function lockSpots(client: Client, organizerId: string, eventId: string) {
   );
   const event = rows[0];
   if (!event) throw notFound("El versus");
-  if (event.status === "CANCELED") throw invalidState("El versus está cancelado.");
   const taken = await client.query<{ taken: number }>(
     `SELECT COALESCE(SUM(spots),0)::int AS taken FROM registrations WHERE event_id = $1 AND status IN ('PENDING','APPROVED')`,
     [eventId],

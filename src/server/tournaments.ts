@@ -1,6 +1,5 @@
 import "server-only";
 import { isUniqueViolation, query, queryOne, transaction, type Client } from "./db";
-import { rememberDeleted, type DeletedItem } from "./deleted";
 import { AppError, invalidState, notFound } from "./errors";
 import { trackAction } from "./metrics";
 import { refundPass, requirePass } from "./plans";
@@ -187,12 +186,11 @@ export async function updateTournament(organizerId: string, tournamentId: string
 export async function deleteTournament(organizerId: string, tournamentId: string) {
   assertUuid(tournamentId, "El torneo");
   await transaction(async (client) => {
-    const { rows } = await client.query<DeletedItem & { refund: boolean }>(
-      `DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING name, venue, starts_at, ends_at, used_credit AND starts_at > now() AS refund`,
+    const { rows } = await client.query<{ refund: boolean }>(
+      `DELETE FROM tournaments WHERE id = $1 AND organizer_id = $2 RETURNING used_credit AND starts_at > now() AS refund`,
       [tournamentId, organizerId],
     );
     if (!rows.length) throw notFound("El torneo");
-    await rememberDeleted(client, organizerId, "TOURNAMENT", rows[0]!);
     if (rows[0]!.refund) await refundPass(client, organizerId, "TOURNAMENT");
   });
 }
