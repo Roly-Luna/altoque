@@ -41,3 +41,6 @@ uploads/
 
 # Copias que crea iCloud al sincronizar el Escritorio ("archivo 2.ts"). Nunca se suben.
 * [0-9].*
+
+# Notas personales (no se suben)
+Al_Toque_Prompt_Claude.md
