@@ -74,7 +74,3 @@ npm test
 ```
 
 Environment variables are documented in [.env.example](.env.example). The full development and deployment guide (in Spanish) is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-
-## Author
-
-**Roly Luna**: [GitHub](https://github.com/Roly-Luna) · [LinkedIn](https://www.linkedin.com/in/roly-lunat)
